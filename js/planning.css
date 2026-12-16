@@ -17,3 +17,5 @@
 .wf-switch input{width:18px;height:18px;accent-color:var(--accent)}
 .wf .fg{display:grid;gap:5px;font-size:13px;margin:12px 0}
 .wf input{min-width:0;font-size:16px}
+.wf-month{display:flex;align-items:center;justify-content:space-between;margin:10px 0;font-size:13px;gap:4px}
+.wf progress.wf-over{accent-color:var(--red)}

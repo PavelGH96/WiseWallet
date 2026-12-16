@@ -32,3 +32,8 @@ test("Порядок погашения, ограничение платежа �
   assert.equal(F.payoff(loans,50000,"2026-12","rate").months,1);
   assert.ok(F.payoff([{...loans[0],payment:0}],0,"2026-12","regular").never);
 });
+test("Общие, личные и старые расходы учитываются единожды",()=>{
+  const tx=["family","a","b",null,"other"].map((whose,i)=>({whose,type:"expense",date:"2026-04-15",amount:100,transfer:i===4?"x":null}));
+  const r=F.household(tx,"2026-04","2026-04-15",[{id:"a"},{id:"family"}],{total:500,a:50});
+  assert.deepEqual([r.expense,r.limit,...r.rows.map(x=>x.amount)],[40000,50000,10000,10000,20000]);
+});

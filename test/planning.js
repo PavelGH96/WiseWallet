@@ -58,6 +58,16 @@ async function run() {
     await page.fill("#wf-extra","300");
     assert.match(await page.innerText("#wf-strategies"),/Экономия/);
     await page.evaluate(()=>closeModal());
+    await page.evaluate(()=>nav("analytics"));
+    await click("limits");
+    await page.fill("#wf-total","200");
+    await page.fill("#wf-person-family","100");
+    await click("saveLimits");
+    assert.match(await page.innerText("#wf-family"),/Сверх лимита 50/);
+    await click("nextFamily");
+    assert.doesNotMatch(await page.innerText("#wf-family"),/Сверх лимита/);
+    await click("prevFamily");
+    assert.match(await page.innerText("#wf-family"),/Сверх лимита 50/);
     // Sections
     assert.deepEqual(errors,[]);
     console.log("Проверки финансового плана прошли");

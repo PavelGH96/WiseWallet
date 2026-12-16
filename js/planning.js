@@ -107,7 +107,7 @@
       const target = o.essential * (o.months||6);
       html += target ? `<details><summary>Подушка · ${(o.savings/o.essential).toFixed(1).replace(".",",")} из ${o.months} мес.</summary><progress max="${target}" value="${o.savings}"></progress>${line("Накоплено",money(o.savings))}${line("До цели",money(Math.max(0,target-o.savings)))}</details>` : button("Настроить подушку","configure");
     }
-    host.innerHTML = html + '<div class="wf-actions">'+button("Календарь на 90 дней","calendar")+(o.buy!==false?button("Проверить покупку","buy"):"")+'</div>';
+    host.innerHTML = html + '<div class="wf-actions">'+button("Календарь","calendar")+button("Семья","family")+(o.buy!==false?button("Проверить покупку","buy"):"")+'</div>';
   }
   const screens = {dashboard, calendar:()=>{id("wf-cal").innerHTML=button("Движение денег на 90 дней","calendar");},
     settings:()=>{id("wf-settings").innerHTML=button("Лимит, резерв и блоки дашборда","configure");}};
@@ -131,7 +131,7 @@
         ${stats.prev?line("В прошлом периоде",rub(r.previous)):""}
         ${r.items.sort((a,b)=>b.amount-a.amount).map(t=>line(esc(t.note || ww80WhoseName(t.whose) || "Расход")+"<small>"+dateText(t.date)+"</small>",money(t.amount))).join("")}</details>`).join("") : '<p class="sub">Нет расходов за выбранные даты.</p>');
   }
-  screens.analytics=analytics;
+  screens.analytics=()=>{analytics();family();};
   screens.credits = () => {
     id("wf-credit").innerHTML=button("Сравнить досрочное погашение","loans");
   };
@@ -159,6 +159,42 @@
     id("wf-extra").oninput=compare;
     compare();
   };
+  let familyMonth;
+  const familyLimits = () => S.settings["familyLimits_"+familyMonth] || {};
+  function family() {
+    familyMonth ||= todayStr().slice(0,7);
+    const data=F.household(S.transactions,familyMonth,todayStr(),WW80_WHOSE,familyLimits());
+    function bar(name,amount,limit) {
+      const remaining=limit-amount;
+      return line(esc(name),rub(amount)+(limit ? " / "+rub(limit)+`<small>${remaining<0?"Сверх лимита ":"Осталось "}${rub(Math.abs(remaining))}</small>` : ""),limit&&remaining<0?"neg":"")+
+        (limit ? `<progress aria-label="${esc(name)}" class="${remaining<0?"wf-over":""}" value="${Math.min(amount,limit)}" max="${limit}"></progress>`:"");
+    }
+    id("wf-family").innerHTML=`<div class="wf-title"><h2>Семейный бюджет</h2>${button("Лимиты","limits")}</div>
+      <div class="wf-month">${button("Назад","prevFamily")}<strong>${MONTHS[+familyMonth.slice(5)-1]} ${familyMonth.slice(0,4)}</strong>${button("Вперёд","nextFamily")}</div>`+
+      bar("Все расходы",data.expense,data.limit)+data.rows.map(r=>bar(r.name,r.amount,r.limit)).join("")+
+      '<p class="sub">Все расходы за календарный месяц по сегодняшний день, без переводов. «Семья» — совместные траты. Личные лимиты не прибавляются к общему.</p>';
+  }
+  actions.prevFamily=()=>{familyMonth=ymShift(familyMonth,-1); family();};
+  actions.nextFamily=()=>{familyMonth=ymShift(familyMonth,1); family();};
+  actions.limits=()=>{
+    if (isObserver()) return;
+    const limits=familyLimits();
+    modal("Лимиты · "+familyMonth,field("total","Общий бюджет, ₽",limits.total)+
+      WW80_WHOSE.map(w=>field("person-"+w.id,w.name+", ₽",limits[w.id])).join("")+
+      '<p class="sub">Пустое поле или ноль снимает лимит на выбранный месяц.</p><button class="btn btn-primary" data-plan="saveLimits">Сохранить</button>');
+  };
+  actions.saveLimits=()=>{
+    if (isObserver()) return;
+    const limits={};
+    for (const key of ["total",...WW80_WHOSE.map(w=>w.id)]) {
+      const n=read(key==="total"?key:"person-"+key);
+      if (!valid(n)) {toast("Проверьте сумму лимита");return;}
+      limits[key]=F.cents(n)/100;
+    }
+    S.settings["familyLimits_"+familyMonth]=limits;
+    save();closeModal();family();
+  };
+  actions.family=()=>{familyMonth=todayStr().slice(0,7); nav("analytics"); id("wf-family").scrollIntoView({block:"center"});};
   function refresh() { screens[activePage()]?.(); }
   document.addEventListener("click", e=>{
     const action = e.target.closest("[data-plan]")?.dataset.plan;

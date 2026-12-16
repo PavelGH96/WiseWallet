@@ -90,7 +90,21 @@
     }
     return {never:true,first};
   }
-  const api = {payoff, insights, cents, day, plus, sum, outlook};
+  function household(transactions, month, today, people, limits) {
+    const totals = new Map(people.map(person=>[person.id,{...person,amount:0,limit:cents(limits[person.id])}]));
+    const other = {name:"Без отметки",amount:0,limit:0};
+    let expense=0;
+    for (const t of transactions) {
+      if (t.type!=="expense" || t.transfer || !t.date.startsWith(month+"-") || t.date>today) continue;
+      const amount=cents(t.amount);
+      (totals.get(t.whose)||other).amount+=amount;
+      expense+=amount;
+    }
+    const rows=[...totals.values()];
+    if (other.amount) rows.push(other);
+    return {expense,limit:cents(limits.total),rows};
+  }
+  const api = {household, payoff, insights, cents, day, plus, sum, outlook};
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.WalletFinance = api;
 })(globalThis);

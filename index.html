@@ -1262,6 +1262,7 @@ body.observer .task-card,.observer .credit-card{cursor:default}
   <section class="page" id="page-analytics">
     <div class="page-head"><h1>Аналитика</h1></div>
     <div id="wf-analysis" class="card wf"></div>
+    <div id="wf-family" class="card wf"></div>
     <div class="grid grid-2">
       <div class="card"><h2>Структура расходов (текущий месяц)</h2><canvas id="chart-donut" height="240"></canvas><div class="legend" id="donut-legend"></div></div>
       <div class="card"><h2>Плановая нагрузка по месяцам</h2><canvas id="chart-plan" height="240"></canvas><div class="legend"><span><i style="background:var(--green)"></i>Факт доходов</span><span><i style="background:var(--red)"></i>План расходов</span></div></div>
@@ -1341,7 +1342,7 @@ body.observer .task-card,.observer .credit-card{cursor:default}
         <input type="file" id="import-file" accept=".json" style="display:none" onchange="importJson(this)">
         <input type="file" id="import-xlsx-file" accept=".xlsx,.xls" style="display:none" onchange="importXlsx(this)">
         <div class="sub" style="margin-top:10px" id="xlsx-status"></div>
-        <div class="sub" style="margin-top:4px">Данные хранятся локально на устройстве и работают офлайн. WiseWallet v<span id="ww-foot-ver">4.50</span></div>
+        <div class="sub" style="margin-top:4px">Данные хранятся локально на устройстве и работают офлайн. WiseWallet v<span id="ww-foot-ver">4.51</span></div>
       </div>
     </div>
   </section>
@@ -7496,7 +7497,7 @@ ww2Notify();
 <script>
 "use strict";
 /* ===================== WiseWallet v2.1: раздел «Пароли» + бейдж версии ===================== */
-const WW_VERSION = "4.50";
+const WW_VERSION = "4.51";
 
 function ww21Migrate() { if (!Array.isArray(S.passwords)) S.passwords = []; }
 ww21Migrate();
@@ -17834,8 +17835,8 @@ window.ww50DataSignature = ww50DataSignature;
   setTimeout(boot, 1500);
 })();
 </script>
-<link rel="stylesheet" href="./js/planning.css?ww=4.50">
-<script src="./js/finance.js?ww=4.50"></script>
-<script src="./js/planning.js?ww=4.50"></script>
+<link rel="stylesheet" href="./js/planning.css?ww=4.51">
+<script src="./js/finance.js?ww=4.51"></script>
+<script src="./js/planning.js?ww=4.51"></script>
 </body>
 </html>
