@@ -82,6 +82,10 @@ input,select,textarea{font-family:inherit;font-size:15px;color:var(--text)}
    наведению не двигает контент (rail — position:fixed, .main не трогаем),
    поэтому это лёгкий флайаут, а не постоянная перестройка макета. */
 .rail.collapsed{width:76px}
+/* Свёрнутая панель занимает место только при видимом боковом меню. */
+@media(min-width:821px){
+  html:not(.ww430-top) .rail.collapsed ~ .main{margin-left:76px}
+}
 .rail.collapsed .rail-item{justify-content:center}
 .rail.collapsed .rail-item span,.rail.collapsed .rail-grp,.rail.collapsed .logo span,.rail.collapsed #observer-badge span{max-width:0;opacity:0}
 /* v4.31: в свёрнутом виде подпись схлопывалась до нулевой ширины, но
@@ -1332,7 +1336,7 @@ body.observer .task-card,.observer .credit-card{cursor:default}
         <input type="file" id="import-file" accept=".json" style="display:none" onchange="importJson(this)">
         <input type="file" id="import-xlsx-file" accept=".xlsx,.xls" style="display:none" onchange="importXlsx(this)">
         <div class="sub" style="margin-top:10px" id="xlsx-status"></div>
-        <div class="sub" style="margin-top:4px">Данные хранятся локально на устройстве и работают офлайн. WiseWallet v<span id="ww-foot-ver">3.19</span></div>
+        <div class="sub" style="margin-top:4px">Данные хранятся локально на устройстве и работают офлайн. WiseWallet v<span id="ww-foot-ver">4.47.1</span></div>
       </div>
     </div>
   </section>
@@ -2141,8 +2145,6 @@ function applyRailCollapse() {
   rail.classList.toggle("collapsed", on);
   const pin = document.getElementById("rail-pin-btn");
   if (pin) pin.title = on ? "Закрепить меню развёрнутым" : "Свернуть меню до иконок";
-  const main = document.querySelector(".main");
-  if (main) main.style.marginLeft = on ? "76px" : "";
 }
 function isObserver() {
   if (S.settings.observerMode) { toast("👀 Режим наблюдателя — только просмотр"); return true; }
@@ -7489,7 +7491,7 @@ ww2Notify();
 <script>
 "use strict";
 /* ===================== WiseWallet v2.1: раздел «Пароли» + бейдж версии ===================== */
-const WW_VERSION = "4.47";
+const WW_VERSION = "4.47.1";
 
 function ww21Migrate() { if (!Array.isArray(S.passwords)) S.passwords = []; }
 ww21Migrate();

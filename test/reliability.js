@@ -131,6 +131,29 @@ async function run() {
     await Promise.all([page.waitForEvent("load"), page.click("#ww-dlg-ok")]);
     assert.deepEqual(await page.evaluate(() => [S.transactions.length, JSON.parse(ww2Snapshots().at(-1).data).transactions.length]), [0, 2]);
     checks.push("копия старого формата восстановлена, исходные данные сохранены");
+    // Сохраняем свёрнутую панель и открываем приложение на узком экране.
+    await page.evaluate(() => { S.settings.railCollapsed = true; wwPersist(); });
+    await page.reload();
+    await page.evaluate(() => nav("dashboard"));
+    await page.locator("#ww318-hero").waitFor({state:"visible", timeout:3000});
+    await page.addStyleTag({ content: ".main{transition:none!important}" });
+    for (const width of [320, 375, 390, 430, 820, 821, 1280, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      const rect = await page.locator("#ww318-hero").boundingBox();
+      const left = await page.locator(".main").evaluate(el => getComputedStyle(el).marginLeft);
+      assert.equal(left, width <= 820 ? "0px" : "76px");
+      if (width <= 820) {
+        assert.ok(rect.height > 0 && rect.width > 0 && Math.abs(rect.x - (width - rect.x - rect.width)) < 1);
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+      }
+    }
+    checks.push("дашборд центрирован при скрытой боковой панели и изменении ширины");
+    await page.setViewportSize({width:1280, height:844});
+    await page.evaluate(() => { S.settings.menuMode = "top"; ww430SyncTop(); });
+    assert.equal(await page.locator(".main").evaluate(el => getComputedStyle(el).marginLeft), "0px");
+    await page.evaluate(() => { S.settings.menuMode = "left"; ww430SyncTop(); toggleRailCollapse(); });
+    assert.equal(await page.locator(".main").evaluate(el => getComputedStyle(el).marginLeft), "250px");
+    checks.push("верхнее и развёрнутое боковое меню сохраняют свои отступы");
     assert.deepEqual(errors, []);
     console.log(checks.join("\n"), "\nВсе проверки прошли:", checks.length);
   } finally { await browser.close(); }
