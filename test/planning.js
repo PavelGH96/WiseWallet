@@ -68,7 +68,13 @@ async function run() {
     assert.doesNotMatch(await page.innerText("#wf-family"),/Сверх лимита/);
     await click("prevFamily");
     assert.match(await page.innerText("#wf-family"),/Сверх лимита 50/);
-    // Sections
+    assert.deepEqual(await page.evaluate(()=>{
+      const ym=todayStr().slice(0,7);
+      const make=day=>({id:"pay"+day,type:"income",categoryId:"c_salary",amount:1000,day});
+      S.recurring=[make(5),make(20)];
+      S.transactions=[{date:ym+"-05",type:"income",categoryId:"c_salary",amount:1000}];
+      return S.recurring.map(r=>wwRecurEffectivePosted(r,ym));
+    }),[1000,0]);
     const match = await page.evaluate(()=>{
       const now=todayStr().slice(0,7);
       const data=ww22DemoState();

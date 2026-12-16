@@ -21,7 +21,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Manrope:wght@400;500;600;700;800&family=Playfair+Display:wght@500&display=swap" rel="stylesheet">
 <link rel="icon" href="icon-192.png">
-<script src="./js/ledger.js?ww=4.52"></script>
+<script src="./js/ledger.js?ww=5.00"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
 <style>
 /* ===== Шрифты и темы перенесены из CRM WiseBase ===== */
@@ -1162,8 +1162,10 @@ body.observer .task-card,.observer .credit-card{cursor:default}
       <span class="ww319-per"><button class="ww31-navm" onclick="ww26ShiftMonth(-1)" title="Предыдущий период">◀</button><button id="ww26-period-btn" class="ww319-pill" onclick="ww26PeriodSheet()" title="Период дашборда — управляет всем дашбордом">Месяц ▾</button><button class="ww31-navm" onclick="ww26ShiftMonth(1)" title="Следующий период">▶</button></span>
     </div>
     <div id="dash-reminders" style="display:none"></div>
-    <div id="ww318-hero"></div>
-    <div class="card wf" id="wf-dash" hidden></div>
+    <div class="wf-overview">
+      <div id="ww318-hero"></div>
+      <div class="card wf" id="wf-dash" hidden></div>
+    </div>
     <div class="section card coins-card" style="margin-top:0">
       <h2>Быстрый ввод<span style="display:flex;align-items:center;gap:8px"><span class="coins-hint">Доход → кошелёк · Кошелёк → расход</span><button type="button" id="ww26-done-btn" class="btn btn-ghost btn-sm" style="display:none" onclick="ww26ExitEditMode()">✓ Готово</button></span></h2>
       <div class="ww29-grid">
@@ -1256,14 +1258,17 @@ body.observer .task-card,.observer .credit-card{cursor:default}
     </div>
     <div class="cal-grid" id="cal-grid"></div>
     <div class="legend"><span><i style="background:var(--red)"></i>Кредит</span><span><i style="background:var(--amber)"></i>Регулярный расход</span><span><i style="background:var(--green)"></i>Оплачено / доход</span></div>
+    <div class="wf card" id="wf-agenda"></div>
     <div class="sub" style="padding:0 4px 8px">В календаре — только план (сроки платежей), а не введённые вручную операции. Отметки «оплачено» смотрите здесь же — цвет меняется на зелёный.</div>
   </section>
 
   <!-- ================= ANALYTICS ================= -->
   <section class="page" id="page-analytics">
     <div class="page-head"><h1>Аналитика</h1></div>
-    <div id="wf-analysis" class="card wf"></div>
-    <div id="wf-family" class="card wf"></div>
+    <div class="wf-overview">
+      <div id="wf-analysis" class="card wf"></div>
+      <div id="wf-family" class="card wf"></div>
+    </div>
     <div class="grid grid-2">
       <div class="card"><h2>Структура расходов (текущий месяц)</h2><canvas id="chart-donut" height="240"></canvas><div class="legend" id="donut-legend"></div></div>
       <div class="card"><h2>Плановая нагрузка по месяцам</h2><canvas id="chart-plan" height="240"></canvas><div class="legend"><span><i style="background:var(--green)"></i>Факт доходов</span><span><i style="background:var(--red)"></i>План расходов</span></div></div>
@@ -1343,7 +1348,7 @@ body.observer .task-card,.observer .credit-card{cursor:default}
         <input type="file" id="import-file" accept=".json" style="display:none" onchange="importJson(this)">
         <input type="file" id="import-xlsx-file" accept=".xlsx,.xls" style="display:none" onchange="importXlsx(this)">
         <div class="sub" style="margin-top:10px" id="xlsx-status"></div>
-        <div class="sub" style="margin-top:4px">Данные хранятся локально на устройстве и работают офлайн. WiseWallet v<span id="ww-foot-ver">4.52</span></div>
+        <div class="sub" style="margin-top:4px">Данные хранятся локально на устройстве и работают офлайн. WiseWallet v<span id="ww-foot-ver">5.00</span></div>
       </div>
     </div>
   </section>
@@ -3136,7 +3141,7 @@ function openScheduleModal(id) {
 
 /* ===================== calendar ===================== */
 let calCur = new Date();
-function calShift(n) { calCur.setMonth(calCur.getMonth() + n); renderCal(); }
+function calShift(n) { calCur.setMonth(calCur.getMonth() + n, 1); renderCal(); }
 function calToday() { calCur = new Date(); renderCal(); }
 function renderCal() {
   const y = calCur.getFullYear(), m = calCur.getMonth();
@@ -3144,7 +3149,7 @@ function renderCal() {
   const first = new Date(y, m, 1);
   const startDow = (first.getDay() + 6) % 7;
   const dim = new Date(y, m + 1, 0).getDate();
-  const cells = [];
+  const cells = [], agenda = [];
   const dows = ["пн","вт","ср","чт","пт","сб","вс"].map((d) => `<div class="cal-dow">${d}</div>`).join("");
   const tStr = todayStr();
   const ym = `${y}-${String(m + 1).padStart(2, "0")}`;
@@ -3160,23 +3165,42 @@ function renderCal() {
     for (const c of S.credits.filter((c) => c.status === "active" && (!c.start || c.start.slice(0, 7) <= ym))) {
       const pd = Math.min(c.payDay || 0, dim);
       if (pd !== d) continue;
-      const p = currentPayment(c);
+      if (S.skipped?.["cr"+c.id+":"+ym] || (c.end && c.end.slice(0,7)<ym)) continue;
+      const p = ww316CrPay(c,ym);
       const posted = (typeof wwCreditEffectivePosted === "function") ? wwCreditEffectivePosted(c, ym) : ((crMap[c.id + ":" + ym] || {}).paid || 0);
       const isPaid = ww30IsPaid(posted, +p.amount || 0);
+      agenda.push({d,name:c.name,amount:p.amount,kind:"Кредит",paid:isPaid,credit:c.id});
       evs.push(`<div class="cal-ev pay${isPaid ? " paid" : ""}" style="cursor:pointer" onclick="event.stopPropagation();ww24OpenCreditFromCal('${c.id}')" title="${esc(c.name)}${isPaid ? " — оплачено" : ""} — открыть в разделе «Кредиты»">${c.who ? WHO_ICON[c.who] + " " : ""}${esc(c.name.split(" ")[0])} ${fmtM.format(Math.round(p.amount))}</div>`);
     }
     for (const r of S.recurring) {
       if (Math.min(r.day, dim) !== d) continue;
+      if (S.skipped?.[r.id+":"+ym]) continue;
       const isExp = r.type !== "income";
+      const amount = isExp ? r.amount : wwRecurIncomeAmount(r,ym);
+      if (!amount) continue;
       const isPaid = isExp && ww30IsPaid((typeof wwRecurEffectivePosted === "function") ? wwRecurEffectivePosted(r, ym) : (+postedMap[r.id + ":" + ym] || 0), +r.amount);
-      evs.push(`<div class="cal-ev ${isExp ? "exp" : "inc"}${isPaid ? " paid" : ""}" title="${esc(r.name)}${isPaid ? " — оплачено" : ""}">${r.who ? WHO_ICON[r.who] + " " : ""}${esc(r.name.split(" ")[0])} ${fmtM.format(r.amount)}</div>`);
+      agenda.push({d,name:r.name,amount,kind:isExp?"Расход":"Доход",paid:isPaid});
+      evs.push(`<div class="cal-ev ${isExp ? "exp" : "inc"}${isPaid ? " paid" : ""}" title="${esc(r.name)}${isPaid ? " — оплачено" : ""}">${r.who ? WHO_ICON[r.who] + " " : ""}${esc(r.name.split(" ")[0])} ${fmtM.format(amount)}</div>`);
     }
-    cells.push(`<div class="cal-cell${ds === tStr ? " today" : ""}"><div class="cal-d">${d}</div>${evs.join("")}</div>`);
+    const jump = evs.length ? `<button class="wf-jump" aria-label="События за ${ds}" onclick="document.getElementById('wf-day-${d}').scrollIntoView({block:'center'})"></button>` : "";
+    cells.push(`<div class="cal-cell${ds === tStr ? " today" : ""}"><div class="cal-d">${d}</div>${evs.join("")}${jump}</div>`);
   }
   document.getElementById("cal-grid").innerHTML = dows + cells.join("");
+  const list=document.getElementById("wf-agenda");
+  list.replaceChildren();
+  for (const e of agenda) {
+    const row=document.createElement(e.credit?"button":"div");
+    row.className="wf-line";
+    if (!document.getElementById("wf-day-"+e.d)) row.id="wf-day-"+e.d;
+    row.innerHTML=`<span><small>${e.d} ${MONTHS_GEN[m]} · ${e.paid?"Оплачено":e.kind}</small>${esc(e.name)}</span><strong class="${e.paid||e.kind==="Доход"?"pos":""}">${money(e.amount)}</strong>`;
+    if (e.credit) row.onclick=()=>ww24OpenCreditFromCal(e.credit);
+    list.appendChild(row);
+  }
+  list.hidden=!agenda.length;
 }
 function ww24OpenCreditFromCal(id) {
   nav("credits");
+  document.querySelector("#ww63-tabs [data-tab='exp']")?.click();
   openCreditModal(id);
 }
 
@@ -6646,7 +6670,20 @@ function wwCategorySpend(type, categoryId, ym) {
 function wwRecurEffectivePosted(r, ym, index) {
   const explicit = +S.posted[r.id + ":" + ym] || 0;
   const bySpend = index ? index.category(r,ym) : wwCategorySpend(r.type, r.categoryId, ym);
-  return Math.max(explicit, bySpend);
+  if (!bySpend || !r.categoryId) return Math.max(explicit, bySpend);
+  // Один факт не может закрывать сразу несколько шаблонов. Сначала
+  // учитываем ручные отметки, затем распределяем остаток в порядке дат.
+  const group = S.recurring.filter(x => x.type===r.type && x.categoryId===r.categoryId && !S.skipped?.[x.id+":"+ym]);
+  if (group.length<2) return Math.max(explicit, bySpend);
+  const marked = x => +S.posted[x.id+":"+ym] || 0;
+  let left = Math.max(0, bySpend - group.reduce((s,x)=>s+marked(x),0));
+  for (const x of group.sort((a,b)=>a.day-b.day)) {
+    const full = x.type==="income" ? wwRecurIncomeAmount(x,ym) : +x.amount;
+    const covered = Math.min(left,Math.max(0,full-marked(x)));
+    if (x.id===r.id) return explicit+covered;
+    left-=covered;
+  }
+  return explicit;
 }
 /* ===================== v4.44: платёж привязан к кредиту по id =====================
    Все платежи по кредитам идут одной категорией c_credit, а конкретный
@@ -6744,6 +6781,7 @@ function ww30Data(ymArg, index) {
     });
   const cr = S.credits
     .filter((c) => (c.start ? c.start.slice(0, 7) <= ym : true))
+    .filter((c) => !c.end || c.end.slice(0,7)>=ym || S.ww30Cr[c.id+":"+ym])
     .filter((c) => (c.status === "active" || S.ww30Cr[c.id + ":" + ym]) && !S.skipped["cr" + c.id + ":" + ym])
     .map((c) => {
       const p = ww316CrPay(c, ym);
@@ -6815,8 +6853,12 @@ function ww30Toggle(kind, id, ymOverride) {
     // значит нашлись обычные операции той же категории на нужную сумму.
     // Не спрашиваем сумму заново, а честно записываем эти операции как
     // основание отметки, чтобы дальше «Возвращено в «К оплате»» тоже работало.
-    const bySpend = wwCategorySpend(r.type, r.categoryId, ym);
+    const bySpend = wwRecurEffectivePosted(r, ym);
     if (bySpend > posted && ww30IsPaid(bySpend, full)) {
+      if (S.recurring.some(x=>x.id!==id && x.type===r.type && x.categoryId===r.categoryId)) {
+        toast("Категория общая для нескольких платежей. Проверьте записи в «Операциях».");
+        return;
+      }
       const ids = S.transactions.filter((t) => t.type === r.type && t.categoryId === r.categoryId && t.date.slice(0, 7) === ym).map((t) => t.id);
       S.posted[key] = bySpend; S.ww30Tx[key] = ids;
       toast("Учтено по уже внесённым операциям: " + r.name);
@@ -7506,7 +7548,7 @@ ww2Notify();
 <script>
 "use strict";
 /* ===================== WiseWallet v2.1: раздел «Пароли» + бейдж версии ===================== */
-const WW_VERSION = "4.52";
+const WW_VERSION = "5.00";
 
 function ww21Migrate() { if (!Array.isArray(S.passwords)) S.passwords = []; }
 ww21Migrate();
@@ -17844,8 +17886,8 @@ window.ww50DataSignature = ww50DataSignature;
   setTimeout(boot, 1500);
 })();
 </script>
-<link rel="stylesheet" href="./js/planning.css?ww=4.52">
-<script src="./js/finance.js?ww=4.52"></script>
-<script src="./js/planning.js?ww=4.52"></script>
+<link rel="stylesheet" href="./js/planning.css?ww=5.00">
+<script src="./js/finance.js?ww=5.00"></script>
+<script src="./js/planning.js?ww=5.00"></script>
 </body>
 </html>

@@ -94,20 +94,22 @@
     save(); closeModal(); refresh();
   };
   function dashboard() {
+    if (!id("ww318-hero").firstChild) ww318Hero();
     const o = opts(), host=id("wf-dash");
     host.hidden = ww316Ym() !== todayStr().slice(0,7) || !Object.keys(features).some(k=>o[k]!==false);
     if (host.hidden) return;
     const d = forecast(), p = F.outlook(d);
-    const horizon = d.income ? "До поступления "+dateText(d.until) : "До конца месяца · дата дохода неизвестна";
+    const horizon = d.income ? "До поступления "+dateText(d.until)+" · "+p.days+" дн." : "До конца месяца · доход не указан";
     let html = "";
     if (o.limit !== false) html += `<div class="wf-title"><div><small>Осталось на сегодня</small><b>${rub(p.left)}</b></div>${button("Настроить","configure")}</div>
       <details><summary>${horizon}</summary>${line("Доступно на "+p.days+" дн.",rub(p.pool))}${line("Резерв",money(d.reserve))}${line("Лимит на день",rub(p.limit))}${line("Уже потрачено",rub(p.used))}
       <p class="sub">К доступному остатку до поступления прибавляем расходы за сегодня, делим на число дней и вычитаем уже потраченное. Переводы не учитываем.</p></details>`;
-    if (o.gap !== false && p.gap) html += `<div class="wf-alert"><strong>Не хватит ${rub(-p.gap.after)} · ${dateText(p.gap.date)}</strong><div>${esc(p.gap.name)}</div><small>Минимум за 90 дней — ${rub(p.low)}. Дефицит рассчитан даже без новых покупок.</small></div>`;
+    if (o.gap !== false && p.gap) html += `<div class="wf-alert"><strong>Не хватит ${rub(-p.gap.after)} · ${dateText(p.gap.date)}</strong><div>${esc(p.gap.name)}</div><small>Минимум за 90 дней — ${rub(p.low)}. Даже без покупок потребуется дополнительно ${rub(-p.low)}. Дефицит можно сократить, если перенести часть платежей.</small></div>`;
     if (o.cushion !== false) {
       const target = o.essential * (o.months||6);
       html += target ? `<details><summary>Подушка · ${(o.savings/o.essential).toFixed(1).replace(".",",")} из ${o.months} мес.</summary><progress max="${target}" value="${o.savings}"></progress>${line("Накоплено",money(o.savings))}${line("До цели",money(Math.max(0,target-o.savings)))}</details>` : button("Настроить подушку","configure");
     }
+    if (!html && o.buy===false) {host.hidden=true;return;}
     host.innerHTML = html + '<div class="wf-actions">'+button("Календарь","calendar")+button("Семья","family")+(o.buy!==false?button("Проверить покупку","buy"):"")+'</div>';
   }
   const screens = {dashboard, calendar:()=>{id("wf-cal").innerHTML=button("Движение денег на 90 дней","calendar");},
@@ -128,9 +130,17 @@
     host.innerHTML = `<h2>Что изменилось в расходах</h2><p class="sub">${range.from ? dateText(range.from)+" — "+dateText(to)+" · сравнение с "+dateText(stats.prev)+" — "+dateText(F.plus(range.from,-1)) : "Весь период по "+dateText(to)}</p>`+
       line("Расходы",rub(stats.expense)+"<small>"+change(stats.expense,stats.prior)+"</small>",stats.prev&&delta>0?"neg":"")+
       line("Доходы минус расходы",rub(stats.income-stats.expense)+(stats.income?"<small>"+Math.round(100*(stats.income-stats.expense)/stats.income)+"% от доходов</small>":""))+
-      (stats.rows.length ? stats.rows.map(r=>`<details><summary>${esc(cat(r.key)?.name||"Без категории")} · ${rub(r.current)}<small>${change(r.current,r.previous)}</small></summary>
+      (stats.rows.length ? stats.rows.map(r=>`<details><summary>${esc(cat(r.key)?.name||"Без категории")} · ${rub(r.current)}<small>${change(r.current,r.previous)}</small><span class="wf-bar" style="width:${100*r.current/(stats.expense||1)}%"></span></summary>
         ${stats.prev?line("В прошлом периоде",rub(r.previous)):""}
-        ${r.items.sort((a,b)=>b.amount-a.amount).map(t=>line(esc(t.note || ww80WhoseName(t.whose) || "Расход")+"<small>"+dateText(t.date)+"</small>",money(t.amount))).join("")}</details>`).join("") : '<p class="sub">Нет расходов за выбранные даты.</p>');
+        <div class="wf-items"></div></details>`).join("") : '<p class="sub">Нет расходов за выбранные даты.</p>');
+    host.querySelectorAll("details").forEach((details,i)=>{
+      details.ontoggle=()=>{
+        if (!details.open) return;
+        details.ontoggle=null;
+        const rows=stats.rows[i].items.sort((a,b)=>b.amount-a.amount);
+        details.querySelector(".wf-items").innerHTML=rows.map(t=>line(esc(t.note || ww80WhoseName(t.whose) || "Расход")+"<small>"+dateText(t.date)+"</small>",money(t.amount))).join("");
+      };
+    });
   }
   screens.analytics=()=>{analytics();family();};
   screens.credits = () => {
@@ -195,7 +205,7 @@
     S.settings["familyLimits_"+familyMonth]=limits;
     save();closeModal();family();
   };
-  actions.family=()=>{familyMonth=todayStr().slice(0,7); nav("analytics"); id("wf-family").scrollIntoView({block:"center"});};
+  actions.family=()=>{familyMonth=todayStr().slice(0,7); nav("analytics"); requestAnimationFrame(()=>id("wf-family").scrollIntoView({block:"center"}));};
   function refresh() { screens[activePage()]?.(); }
   document.addEventListener("click", e=>{
     const action = e.target.closest("[data-plan]")?.dataset.plan;
