@@ -1224,6 +1224,7 @@ body.observer .task-card,.observer .credit-card{cursor:default}
   <!-- ================= CREDITS ================= -->
   <section class="page" id="page-credits">
     <div class="page-head"><h1>Доходы и расходы</h1><div style="display:flex;gap:8px"><span id="view-btn-credits"></span><button class="btn btn-primary" id="ww63-add-head" style="display:none" onclick="ww63AddIncome()">+ Доход</button><button class="btn btn-primary" id="credits-add-cr" onclick="openCreditModal()">+ Кредит</button></div></div>
+    <div id="wf-credit" class="wf"></div>
     <div class="grid grid-4" id="credit-stats"></div>
     <h2 style="margin:6px 0 2px">Кредиты</h2><div class="sub" style="margin:0 0 12px">Кредиты и график платежей. Статусы оплаты берутся из дашборда.</div>
     <div class="section card" id="credit-month-progress" style="display:none"></div>
@@ -1340,7 +1341,7 @@ body.observer .task-card,.observer .credit-card{cursor:default}
         <input type="file" id="import-file" accept=".json" style="display:none" onchange="importJson(this)">
         <input type="file" id="import-xlsx-file" accept=".xlsx,.xls" style="display:none" onchange="importXlsx(this)">
         <div class="sub" style="margin-top:10px" id="xlsx-status"></div>
-        <div class="sub" style="margin-top:4px">Данные хранятся локально на устройстве и работают офлайн. WiseWallet v<span id="ww-foot-ver">4.49</span></div>
+        <div class="sub" style="margin-top:4px">Данные хранятся локально на устройстве и работают офлайн. WiseWallet v<span id="ww-foot-ver">4.50</span></div>
       </div>
     </div>
   </section>
@@ -7495,7 +7496,7 @@ ww2Notify();
 <script>
 "use strict";
 /* ===================== WiseWallet v2.1: раздел «Пароли» + бейдж версии ===================== */
-const WW_VERSION = "4.49";
+const WW_VERSION = "4.50";
 
 function ww21Migrate() { if (!Array.isArray(S.passwords)) S.passwords = []; }
 ww21Migrate();
@@ -17833,8 +17834,8 @@ window.ww50DataSignature = ww50DataSignature;
   setTimeout(boot, 1500);
 })();
 </script>
-<link rel="stylesheet" href="./js/planning.css?ww=4.49">
-<script src="./js/finance.js?ww=4.49"></script>
-<script src="./js/planning.js?ww=4.49"></script>
+<link rel="stylesheet" href="./js/planning.css?ww=4.50">
+<script src="./js/finance.js?ww=4.50"></script>
+<script src="./js/planning.js?ww=4.50"></script>
 </body>
 </html>

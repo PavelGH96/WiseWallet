@@ -132,6 +132,33 @@
         ${r.items.sort((a,b)=>b.amount-a.amount).map(t=>line(esc(t.note || ww80WhoseName(t.whose) || "Расход")+"<small>"+dateText(t.date)+"</small>",money(t.amount))).join("")}</details>`).join("") : '<p class="sub">Нет расходов за выбранные даты.</p>');
   }
   screens.analytics=analytics;
+  screens.credits = () => {
+    id("wf-credit").innerHTML=button("Сравнить досрочное погашение","loans");
+  };
+  actions.loans = () => {
+    const ym = todayStr().slice(0,7);
+    const loans=S.credits.filter(c=>c.status==="active" && +c.balance>0 && (!c.start || c.start.slice(0,7)<=ym));
+    if (!loans.length) return modal("Погашение кредитов","Нет активных кредитов с остатком долга.");
+    modal("Погашение кредитов",line("Остаток долга",rub(F.sum(loans,c=>F.cents(c.balance))))+
+      field("extra","Доплата каждый месяц, ₽",0)+'<div id="wf-strategies" aria-live="polite"></div><p class="sub">Оценка со следующего месяца по текущему остатку, ставке и платежу. Проценты начисляются ежемесячно. Комиссии и изменение ставки не учтены. Льготный платёж учитывается без доплаты по этому кредиту. В обоих вариантах освободившиеся платежи идут на другие кредиты. Данные не меняются.</p>');
+    function compare() {
+      const extra=read("extra"), target=id("wf-strategies");
+      if (!valid(extra)) { target.textContent="Проверьте сумму"; return; }
+      const basic=F.payoff(loans,0,ym,"regular");
+      target.innerHTML=[["regular","По графику"],["rate","Сначала высокая ставка"],["small","Сначала малый долг"]].map(([mode,title])=>{
+        const r=mode==="regular"?basic:F.payoff(loans,extra,ym,mode);
+        if (r.never) return line(title,"Не погашается за 50 лет");
+        const saved=basic.interest-r.interest;
+        return `<details ${mode==="regular"?"":"open"}><summary>${title} · ${r.months} мес.</summary>`+
+          line("Проценты",rub(r.interest))+
+          (mode!=="regular" && !basic.never ? line(saved>=0?"Экономия":"Дополнительные проценты",rub(Math.abs(saved)),saved>=0?"pos":"neg"):"")+
+          (r.first?line("Первая доплата · "+r.first.ym,esc(r.first.name)+" · "+rub(r.first.amount)):"")+
+          r.closed.map(c=>line(esc(c.name),c.ym)).join("")+"</details>";
+      }).join("");
+    }
+    id("wf-extra").oninput=compare;
+    compare();
+  };
   function refresh() { screens[activePage()]?.(); }
   document.addEventListener("click", e=>{
     const action = e.target.closest("[data-plan]")?.dataset.plan;

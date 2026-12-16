@@ -24,3 +24,11 @@ test("Аналитика сравнивает равные интервалы б
   const r = F.insights(tx,"2026-03-03","2026-03-04");
   assert.deepEqual([r.prev,r.expense,r.prior,r.rows[0].delta],["2026-03-01",1200,1000,200]);
 });
+test("Порядок погашения, ограничение платежа и сохранность исходного долга",()=>{
+  const loans=[{name:"A",rate:18,payment:900,balance:12000,status:"active"},{name:"B",rate:0,payment:300,balance:1500,status:"active"}];
+  const a=F.payoff(loans,500,"2026-12","rate"), b=F.payoff(loans,500,"2026-12","small");
+  assert.deepEqual([a.first.name,b.first.name,a.first.ym,loans[0].balance],["A","B","2027-01",12000]);
+  assert.ok(a.interest<b.interest && a.months<=b.months);
+  assert.equal(F.payoff(loans,50000,"2026-12","rate").months,1);
+  assert.ok(F.payoff([{...loans[0],payment:0}],0,"2026-12","regular").never);
+});

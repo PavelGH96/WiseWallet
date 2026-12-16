@@ -45,7 +45,52 @@
     rows.sort((a,b)=>Math.abs(b.delta)-Math.abs(a.delta));
     return {rows, income, expense, prior, prev};
   }
-  const api = {insights, cents, day, plus, sum, outlook};
+  // Одинаковая сумма обязательных платежей и доплаты в обоих сценариях.
+  // Освободившийся платёж переходит следующему кредиту. В льготный период
+  // применяем заданный платёж и не направляем на этот кредит доплату.
+  function payoff(credits, extra, startMonth, mode) {
+    const loans = credits.filter(c=>c.status==="active" && cents(c.balance)>0)
+      .map(c=>({...c, left:cents(c.balance), regular:cents(c.payment), rate:Math.max(0,+c.rate||0)}));
+    const budget = sum(loans,c=>c.regular)+cents(extra);
+    let interest=0, first=null;
+    const closed=[];
+    for (let month=1; month<=600; month++) {
+      const dt = new Date(startMonth+"-01T00:00:00Z");
+      dt.setUTCMonth(dt.getUTCMonth()+month);
+      const ym=dt.toISOString().slice(0,7);
+      let spare=budget;
+      const eligible=[];
+      for (const c of loans) {
+        if (!c.left) continue;
+        const grace = c.graceFrom && c.graceTo && c.graceFrom.slice(0,7)<=ym && c.graceTo.slice(0,7)>=ym;
+        const charge=Math.round(c.left*c.rate/1200);
+        interest+=charge;
+        c.left+=charge;
+        if (!Number.isSafeInteger(c.left)) return {never:true,first};
+        const due=grace ? cents(c.gracePayment) : c.regular;
+        spare+=due-c.regular;
+        const pay=Math.min(c.left,due);
+        spare-=pay;
+        c.left-=pay;
+        if (!c.left) closed.push({name:c.name,ym});
+        else if (!grace) eligible.push(c);
+      }
+      if (mode!=="regular") {
+        eligible.sort((a,b)=> mode==="rate" ? b.rate-a.rate || a.left-b.left : a.left-b.left || b.rate-a.rate);
+        for (const c of eligible) {
+          if (spare<=0) break;
+          const pay=Math.min(spare,c.left);
+          if (!first) first={name:c.name, amount:pay, ym};
+          c.left-=pay;
+          spare-=pay;
+          if (!c.left) closed.push({name:c.name,ym});
+        }
+      }
+      if (!loans.some(c=>c.left)) return {months:month,interest,closed,first};
+    }
+    return {never:true,first};
+  }
+  const api = {payoff, insights, cents, day, plus, sum, outlook};
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.WalletFinance = api;
 })(globalThis);

@@ -49,6 +49,15 @@ async function run() {
     await page.evaluate(()=>closeModal());
     await page.evaluate(()=>nav("analytics"));
     assert.match(await page.innerText("#wf-analysis"),/250/);
+    await page.evaluate(()=>{
+      S.credits=[{id:"l",name:"Тест",status:"active",balance:10000,payment:1000,rate:12,payDay:15}];
+      nav("credits");
+    });
+    await page.getByText("Расходы и кредиты",{exact:true}).first().click({timeout:3000});
+    await click("loans");
+    await page.fill("#wf-extra","300");
+    assert.match(await page.innerText("#wf-strategies"),/Экономия/);
+    await page.evaluate(()=>closeModal());
     // Sections
     assert.deepEqual(errors,[]);
     console.log("Проверки финансового плана прошли");
