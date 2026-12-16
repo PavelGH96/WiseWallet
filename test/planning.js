@@ -47,6 +47,8 @@ async function run() {
     await click("calendar");
     assert.match(await page.innerText("#modal"),/ЖКХ/);
     await page.evaluate(()=>closeModal());
+    await page.evaluate(()=>nav("analytics"));
+    assert.match(await page.innerText("#wf-analysis"),/250/);
     // Sections
     assert.deepEqual(errors,[]);
     console.log("Проверки финансового плана прошли");
