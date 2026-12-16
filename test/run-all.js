@@ -14,7 +14,8 @@
 const path = require("path");
 const fs = require("fs");
 
-const APP = "file://" + path.join(__dirname, "..", "index.html");
+const APP = "http://wise.test/index.html";
+const src = path.join(__dirname, "..", "index.html");
 
 /* playwright ставится как devDependency; в песочницах он иногда лежит
    глобально, а браузер задаётся через WW_CHROME. */
@@ -66,7 +67,7 @@ async function run() {
 
   /* В тесте наружу не ходим: сеть и так не нужна, а ожидание таймаутов
      к удалённым хостам сделало бы прогон медленным и ненадёжным. */
-  await ctx.route("**/*", (r) => (r.request().url().startsWith("file:") ? r.continue() : r.abort()));
+  await ctx.route("**/*", (r) => (r.request().url() === APP ? r.fulfill({path:src}) : r.abort()));
   await ctx.addInitScript(() => {
     localStorage.setItem("ww_session_v2", JSON.stringify({
       access_token: "test", refresh_token: "test", expires_at: Date.now() + 9e8, user_id: "11111111-1111-1111-1111-111111111111", email: "test@example.com",
@@ -88,7 +89,7 @@ async function run() {
 
   console.log("\nЗагрузка приложения");
   eq("страница грузится без ошибок в консоли", errors.join(" | "), "");
-  eq("версия проставлена", await page.evaluate(() => (typeof WW_VERSION === "string" ? WW_VERSION : null)), "4.46");
+  eq("версия проставлена", await page.evaluate(() => (typeof WW_VERSION === "string" ? WW_VERSION : null)), "4.47");
 
   console.log("\nСтартовый набор не содержит чужих данных");
   const fresh = await page.evaluate(() => {

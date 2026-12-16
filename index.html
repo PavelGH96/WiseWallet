@@ -1464,15 +1464,33 @@ let saveTimer = null;
    Теперь ошибка перехватывается, пользователю показывается честное
    сообщение, а данные остаются в памяти (S) — их можно выгрузить в файл
    через «Настройки → Экспорт», ничего не потеряв. */
-var _wwQuotaWarned = false;
+function wwLocalStatus(ok) {
+  let bar = document.getElementById("ww-unsaved");
+  if (ok) { if (bar) bar.remove(); return true; }
+  if (!bar) {
+    bar = document.createElement("aside");
+    bar.id = "ww-unsaved";
+    bar.setAttribute("role", "alert");
+    bar.style.cssText = "position:fixed;top:env(safe-area-inset-top,0px);inset-inline:0;margin:auto;max-width:540px;z-index:100000;background:#852523;color:white;padding:12px;border-radius:10px;font-size:14px";
+    bar.textContent = "Изменения не сохранены на устройстве. Не закрывайте страницу. Освободите место и повторите запись или скачайте копию. ";
+    for (const [label, action] of [["Повторить запись", () => { if (save()) toast("Сохранено на устройстве"); }], ["Скачать JSON", exportJson]]) {
+      const button = document.createElement("button");
+      button.textContent = label;
+      button.style.cssText = "color:inherit;border:1px solid;padding:8px;margin:4px;background:transparent;border-radius:8px";
+      button.onclick = action;
+      bar.appendChild(button);
+    }
+    document.body.appendChild(bar);
+  }
+  return false;
+}
 function wwIsQuotaError(e) {
   return !!e && (e.name === "QuotaExceededError" || e.name === "NS_ERROR_DOM_QUOTA_REACHED" || e.code === 22 || e.code === 1014);
 }
 function wwPersist() {
   try {
     localStorage.setItem(LS_KEY, JSON.stringify(S));
-    _wwQuotaWarned = false;
-    return true;
+    return wwLocalStatus(true);
   } catch (e) {
     /* v4.44: прежде чем сдаваться, освобождаем место. Самое объёмное и
        самое легко восстановимое в состоянии — журнал изменений: это
@@ -1484,21 +1502,12 @@ function wwPersist() {
         S.audit.length = Math.floor(S.audit.length / 2);
         localStorage.setItem(LS_KEY, JSON.stringify(S));
         console.warn("localStorage был переполнен: журнал изменений сокращён до " + S.audit.length + " записей");
-        _wwQuotaWarned = false;
+        wwLocalStatus(true);
         return true;
       } catch (e2) { e = e2; }
     }
-    if (!wwIsQuotaError(e)) { console.error("Не удалось сохранить состояние:", e); return false; }
-    /* Показываем предупреждение один раз на серию, иначе при каждом
-       нажатии клавиши посыплются одинаковые тосты. */
-    if (!_wwQuotaWarned) {
-      _wwQuotaWarned = true;
-      try {
-        toast("Память браузера заполнена — изменения не сохраняются. Сделайте экспорт в «Настройках»");
-      } catch (err) {}
-      console.error("localStorage переполнен: данные есть в памяти, но не записаны на диск", e);
-    }
-    return false;
+    console.error("Не удалось сохранить состояние:", e);
+    return wwLocalStatus(false);
   }
 }
 function save() {
@@ -2230,7 +2239,7 @@ const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (m) => ({ "&": "&amp;", "<
 const MONTHS = ["январь","февраль","март","апрель","май","июнь","июль","август","сентябрь","октябрь","ноябрь","декабрь"];
 const MONTHS_GEN = ["января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря"];
 const fmtDay = (d) => { const x = new Date(d + "T00:00:00"); return x.getDate() + " " + MONTHS_GEN[x.getMonth()]; };
-function toast(msg) { const t = document.getElementById("toast"); t.textContent = msg; t.classList.add("show"); setTimeout(() => t.classList.remove("show"), 1800); }
+function toast(msg) { if (document.getElementById("ww-unsaved")) msg = "Изменения не сохранены на устройстве"; const t = document.getElementById("toast"); t.textContent = msg; t.classList.add("show"); setTimeout(() => t.classList.remove("show"), 1800); }
 /* v3.37: настоящая ww28Icon объявлена ниже, в отдельном блоке <script>. Пока браузер
    до него не дошёл, ранний рендер дашборда падал с "ww28Icon is not defined" и обрывался
    на середине (иконки и топ категорий не дорисовывались). Ставим безопасную заглушку —
@@ -2261,10 +2270,9 @@ function isOverdue(c) {
   const cutoff = ymdLocal(thisMonthPay);
   return !S.transactions.some((t) => ww44IsCreditTx(t, c) && t.date >= cutoff);
 }
-function balance() {
-  let b = S.accounts.reduce((s, a) => s + (a.archived ? 0 : +a.balance0 || 0), 0);
-  for (const t of S.transactions) { if (t.type === "income") b += +t.amount; else if (t.type === "expense") b -= +t.amount; }
-  return b;
+function balance(asOf = todayStr()) {
+  return S.accounts.reduce((sum, a) => accVisibleFor(a, asOf.slice(0, 7))
+    ? sum + accBalanceAsOf(a.id, asOf) : sum, 0);
 }
 function monthTx(ym) { return S.transactions.filter((t) => t.date.slice(0, 7) === ym); }
 function ymShift(ym, n) { const p = ym.split("-").map(Number); const d = new Date(p[0], p[1] - 1 + n, 1); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0"); }
@@ -2720,7 +2728,7 @@ function ww404RowMenu(id) {
     '<div class="opt" onclick="closeModal();delTx(\'' + id + '\')"><span style="color:var(--red)">✕ Удалить</span></div>' +
     '</div>');
 }
-async function delTx(id) { if (isObserver()) return; if (!await wwConfirm("Операцию можно будет вернуть только вручную.", { title: "Удалить операцию?", okText: "Удалить", danger: true })) return; S.transactions = S.transactions.filter((t) => t.id !== id); save(); render(activePage()); }
+
 /* v4.03: повтор операции — самый частый ежедневный сценарий (тот же кофе,
    та же заправка, тот же обед). Открываем форму, заполненную по образцу, но
    с СЕГОДНЯШНЕЙ датой и без привязки к исходной записи: это новая операция,
@@ -2731,6 +2739,7 @@ function dupTx(id) {
   if (isObserver()) return;
   const t = S.transactions.find((x) => x.id === id);
   if (!t) { toast("Операция не найдена"); return; }
+  if (t.transfer) return openTransferModal(t.transfer, true);
   window._txEditId = null;
   openTxModal({
     type: t.type,
@@ -3914,7 +3923,7 @@ function saveNewCategory() {
   save(); closeModal(); renderSettings(); toast("Категория добавлена");
 }
 function exportJson() {
-  const blob = new Blob([JSON.stringify(S, null, 2)], { type: "application/json" });
+  const blob = new Blob([JSON.stringify({ ...S, backupVersion: 1 }, null, 2)], { type: "application/json" });
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
   a.download = "wisewallet-backup-" + todayStr() + ".json"; a.click();
 }
@@ -3941,9 +3950,9 @@ function ensureXlsxLib(cb) {
 }
 function exportXlsx() {
   ensureXlsxLib(() => {
-    const rows = [["Дата", "Тип", "Категория", "Счёт", "Сумма", "Заметка", "Метки"]];
+    const rows = [["Дата", "Тип", "Категория", "Счёт", "Сумма", "Заметка", "Метки", "ID перевода", "ID счёта"]];
     [...S.transactions].sort((a, b) => a.date.localeCompare(b.date)).forEach((t) => {
-      rows.push([t.date, t.type === "income" ? "доход" : "расход", (cat(t.categoryId) || {}).name || "", (acc(t.accountId) || {}).name || "", +t.amount, t.note || "", (t.tags || []).join(" ")]);
+      rows.push([t.date, t.type === "income" ? "доход" : "расход", (cat(t.categoryId) || {}).name || "", (acc(t.accountId) || {}).name || "", +t.amount, t.note || "", (t.tags || []).join(" "), t.transfer || "", t.accountId]);
     });
     const ws = XLSX.utils.aoa_to_sheet(rows);
     ws["!cols"] = [{ wch: 11 }, { wch: 9 }, { wch: 18 }, { wch: 14 }, { wch: 12 }, { wch: 28 }, { wch: 16 }];
@@ -3952,6 +3961,57 @@ function exportXlsx() {
     XLSX.writeFile(wb, "wisewallet-" + todayStr() + ".xlsx");
     toast("Файл XLSX сохранён");
   });
+}
+// Сначала собираем обе строки каждого перевода. Незавершённые пары не проводим.
+function wwImportSheet(data) {
+  const header = data[0] || [];
+  const groupCol = header.indexOf("ID перевода"), accountCol = header.indexOf("ID счёта");
+  const rows = data.slice(1).filter(row => row.length && (String(row[0] || "").trim() || row[groupCol]));
+  const groups = new Map(), ready = [];
+  for (const row of rows) {
+    const [rawDate, rawType, rawCat, rawAcc, rawAmount, note, rawTags] = row;
+    const date = normalizeDate(String(rawDate || "").trim());
+    const amount = wwAmount(Math.abs(Number(String(rawAmount).replace(",", ".").replace(/\s/g, ""))));
+    const type = /доход|income/i.test(String(rawType)) ? "income" : "expense";
+    const name = String(rawAcc || "").trim().toLowerCase();
+    const matches = S.accounts.filter(a => a.name.toLowerCase() === name);
+    const account = S.accounts.find(a => a.id === row[accountCol]) || (matches.length === 1 && matches[0]);
+    const group = String(row[groupCol] || "").trim();
+    const tags = String(rawTags || "").split(/\s+/).filter(Boolean).map(t => t.replace(/^#/, ""));
+    const catName = String(rawCat || "").trim();
+    if (group && !groups.has(group)) groups.set(group, []);
+    if (!date || !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0,10) !== date || !amount || !account) {
+      if (group) groups.set(group, null);
+      continue;
+    }
+    const tx = { id: uid(), date, type, amount, accountId: account.id, note: String(note || "").trim(), tags, createdAt: Date.now() };
+    if (group) {
+      if (groups.get(group)) groups.get(group).push(tx);
+    } else {
+      // В старых выгрузках у перевода нет надёжного ключа для сопоставления.
+      if (tags.includes("перевод") || /^Перевод \((входящий|исходящий)\)$/i.test(catName)) continue;
+      let c = S.categories.find(x => x.type === type && x.name.toLowerCase() === catName.toLowerCase());
+      if (!c && catName) {
+        c = { id: uid(), name: catName, type, icon: type === "income" ? "💵" : "📌" };
+        S.categories.push(c);
+      }
+      tx.categoryId = c?.id || "";
+      ready.push(tx);
+    }
+  }
+  for (const pair of groups.values()) {
+    if (!pair || pair.length !== 2) continue;
+    const [a, b] = pair;
+    if (a.type === b.type || a.accountId === b.accountId || a.date !== b.date || a.amount !== b.amount) continue;
+    const transfer = uid();
+    for (const tx of pair) {
+      tx.transfer = transfer;
+      tx.categoryId = tx.type === "income" ? "c_tr_in" : "c_tr_out";
+      ready.push(tx);
+    }
+  }
+  for (const tx of ready) S.transactions.push(tx);
+  return { added: ready.length, skipped: rows.length - ready.length };
 }
 function importXlsx(inp) {
   if (isObserver()) { inp.value = ""; return; }
@@ -3963,24 +4023,9 @@ function importXlsx(inp) {
       try { wb = XLSX.read(r.result, { type: "array" }); } catch (e) { wwAlert("Проверьте, что это файл .xlsx или .xls.", { title: "Не удалось прочитать файл" }); inp.value = ""; return; }
       const sheet = wb.Sheets[wb.SheetNames[0]];
       const data = XLSX.utils.sheet_to_json(sheet, { header: 1, raw: false, defval: "" });
-      const bodyRows = data.slice(1).filter((row) => row.length && String(row[0]).trim());
-      let added = 0, skipped = 0;
-      for (const row of bodyRows) {
-        const [dateRaw, typeRaw, catName, accName, amtRaw, note, tagsRaw] = row;
-        const date = normalizeDate(String(dateRaw || "").trim());
-        const amount = parseFloat(String(amtRaw || "").replace(",", ".").replace(/\s/g, ""));
-        const type = /доход|income/i.test(String(typeRaw || "")) ? "income" : "expense";
-        if (!date || !amount) { skipped++; continue; }
-        let c = S.categories.find((x) => x.type === type && x.name.toLowerCase() === String(catName || "").trim().toLowerCase());
-        if (!c && catName) { c = { id: uid(), name: String(catName).trim(), type, icon: type === "income" ? "💵" : "📌" }; S.categories.push(c); }
-        let a = S.accounts.find((x) => x.name.toLowerCase() === String(accName || "").trim().toLowerCase());
-        if (!a) a = S.accounts[0];
-        const tags = String(tagsRaw || "").split(/\s+/).map((t) => t.replace(/^#/, "")).filter(Boolean);
-        S.transactions.push({ id: uid(), date, type, amount: Math.abs(amount), accountId: a?.id, categoryId: c?.id || "", note: String(note || "").trim(), tags, createdAt: Date.now() });
-        added++;
-      }
+      const { added, skipped } = wwImportSheet(data);
       inp.value = "";
-      if (!added) { wwAlert("Ожидаются колонки: Дата, Тип, Категория, Счёт, Сумма, Заметка, Метки. Первая строка должна быть заголовком.", { title: "Не найдено строк для импорта" }); return; }
+      if (!added) { wwAlert("Проверьте названия счетов, суммы и наличие обеих строк каждого перевода. Ожидаются колонки: Дата, Тип, Категория, Счёт, Сумма, Заметка, Метки. Первая строка должна быть заголовком.", { title: "Не найдено строк для импорта" }); return; }
       save(); render(activePage());
       toast(`Импортировано операций: ${added}` + (skipped ? `, пропущено: ${skipped}` : ""));
     };
@@ -3995,12 +4040,73 @@ function normalizeDate(s) {
   const d = new Date(s);
   return isNaN(d) ? null : ymdLocal(d);
 }
-function importJson(inp) {
-  if (isObserver()) { inp.value = ""; return; }
-  const f = inp.files[0]; if (!f) return;
-  const r = new FileReader();
-  r.onload = () => { try { const d = JSON.parse(r.result); if (!d.categories || !d.transactions) throw 0; S = d; save(); location.reload(); } catch (e) { wwAlert("Файл не похож на резервную копию WiseWallet — в нём нет операций и категорий.", { title: "Неверный файл" }); } };
-  r.readAsText(f);
+// Версия 1 сохраняет структуру старых JSON. Файлы до 4.47 не имели номера.
+function wwCheckBackup(d) {
+  const obj = x => x && typeof x === "object" && !Array.isArray(x);
+  const fail = key => { throw new Error("Некорректные данные в копии — " + key); };
+  if (!obj(d) || !obj(d.settings)) fail("настройки");
+  if ("backupVersion" in d && d.backupVersion !== 1) fail("версия формата");
+  for (const k of ["accounts", "transactions", "categories", "credits", "recurring"]) {
+    if (!Array.isArray(d[k])) fail(k);
+  }
+  for (const k of WW45_LISTS) {
+    if (!(k in d)) continue;
+    if (!Array.isArray(d[k])) fail(k);
+    const ids = new Set();
+    for (const item of d[k]) {
+      if (k === "noteFolders") { if (typeof item !== "string") fail(k); continue; }
+      if (!obj(item) || typeof item.id !== "string" || !item.id || ids.has(item.id)) fail(k);
+      ids.add(item.id);
+    }
+  }
+  for (const k of [...WW45_DICTS, "meta", "graves"]) if (k in d && !obj(d[k])) fail(k);
+  if (d.audit && !Array.isArray(d.audit)) fail("журнал");
+  if (d.credits.some(c => typeof c.name !== "string" || (c.start && typeof c.start !== "string") ||
+      (c.end && typeof c.end !== "string") || !Number.isFinite(+(c.balance ?? 0)))) fail("кредиты");
+  if (d.recurring.some(r => !["income", "expense"].includes(r.type) || typeof r.name !== "string" ||
+      !Number.isFinite(+r.amount))) fail("регулярные платежи");
+  const accounts = new Set(d.accounts.map(a => a.id));
+  if (!accounts.size || d.accounts.some(a => typeof a.name !== "string" || !Number.isFinite(+(a.balance0 ?? 0)))) fail("счета");
+  if (d.categories.some(c => typeof c.name !== "string")) fail("категории");
+  for (const t of d.transactions) {
+    if (!accounts.has(t.accountId) || !["expense","income"].includes(t.type) || typeof t.date !== "string" ||
+        !wwAmount(t.amount) || (t.tags != null && !Array.isArray(t.tags)) ||
+        !/^\d{4}-\d\d-\d\d$/.test(t.date) || !Number.isFinite(Date.parse(t.date)) ||
+        new Date(t.date).toISOString().slice(0,10) !== t.date) fail("операции");
+  }
+  return d;
+}
+function wwInstallBackup(data) {
+  const next = wwCheckBackup(data);
+  delete next.backupVersion;
+  // Настройки подключения принадлежат открытому аккаунту.
+  for (const key of ["sbUrl", "sbKey", "syncId", "lastSync"]) next.settings[key] = S.settings[key];
+  next.updatedAt = Date.now();
+  next.graves = ww45MergeGraves(S.graves, next.graves);
+  ww45Stamp(next, { prev: ww45Fingerprint(S), now: next.updatedAt });
+  if (!ww2Snapshot(true)) throw new Error("Не удалось создать копию перед заменой. Освободите место.");
+  // setItem атомарен. До успеха не меняем S, историю правок и отпечаток синхронизации.
+  try { localStorage.setItem(LS_KEY, JSON.stringify(next)); }
+  catch (e) { throw new Error("Не удалось записать копию. Исходные данные сохранены."); }
+  clearTimeout(saveTimer);
+  S = next;
+  ww45Reset(S);
+  wwLocalStatus(true);
+}
+async function importJson(inp) {
+  const file = inp.files[0];
+  inp.value = "";
+  if (!file || isObserver()) return;
+  try {
+    const d = wwCheckBackup(JSON.parse(await file.text()));
+    const msg = "В файле счетов — " + d.accounts.length + ", операций — " + d.transactions.length +
+      ". Сейчас операций — " + S.transactions.length + ". Перед заменой сохраним локальную копию. Изменения синхронизируются с аккаунтом.";
+    if (!await wwConfirm(msg, { title: "Восстановить из файла?", okText: "Заменить данные", danger: true })) return;
+    wwInstallBackup(d);
+    location.reload();
+  } catch (e) {
+    wwAlert(e instanceof SyntaxError ? "Не удалось прочитать JSON." : e.message, { title: "Данные не заменены" });
+  }
 }
 async function resetAll() {
   if (isObserver()) return;
@@ -4761,13 +4867,8 @@ function ww317Apply(i) {
 /* ===================== v3.18: главный блок, сворачивание, удобство ===================== */
 function ww318Free() {
   const asOf = ww318AsOfDate();
-  let total = 0;
-  for (const a of S.accounts.filter((x) => accVisibleFor(x, ww316Ym()))) total += accBalanceAsOf(a.id, asOf);
-  let due = 0;
-  try {
-    const d = ww30Data();
-    for (const r of d.exp.concat(d.cr)) if (!r.paid) due += Math.max(0, +r.amount || 0);
-  } catch (e) {}
+  const total = balance(asOf);
+  const due = ww44RemainingFor(ww316Ym()).expense;
   return { total, due, free: total - due };
 }
 function ww318Hero() {
@@ -4963,6 +5064,10 @@ async function ww412ConfirmSimilar(list, cand) {
     { title: list.length > 1 ? "Похожие операции уже есть" : "Похожая операция уже есть", okText: "Всё равно сохранить", cancelText: "Не сохранять", html: true }
   );
 }
+function wwAmount(n) {
+  const cents = Math.round(Number(n) * 100);
+  return Number.isSafeInteger(cents) && cents > 0 ? cents / 100 : 0;
+}
 async function saveTx() {
   /* v4.03: сумма может быть выражением («450+120»), поэтому сначала считаем.
      Если пользователь сохранил, не уходя из поля, onblur мог не сработать. */
@@ -4973,7 +5078,8 @@ async function saveTx() {
   if (!amount || amount <= 0) { toast("Введите сумму"); return; }
   /* v4.44: фиксируем копейки. Выражение «450/3» даёт 150.00000000000003 —
      такие хвосты потом вылезают в суммах и в сверке с банком. */
-  amount = Math.round(amount * 100) / 100;
+  amount = wwAmount(amount);
+  if (!amount) { toast("Укажите корректную сумму от 0,01 ₽"); wwFocus("tx-amount"); return; }
   if (_amtEl) _amtEl.value = String(amount);
   /* v3.80: для расхода обязательно указать, чей он. Без выбора не сохраняем
      и подсвечиваем поле, а не просто показываем тост — иначе на длинной форме
@@ -5004,7 +5110,7 @@ async function saveTx() {
      пользователя. */
   if (_txSplit) {
     if (window._txEditId) { toast("Разделить можно только новую операцию"); return; }
-    const parts = _txSplit.map((p) => ({ cid: p.cid, amt: wwCalcExpr(ww410Strip(p.amt)) }));
+    const parts = _txSplit.map((p) => ({ cid: p.cid, amt: wwAmount(wwCalcExpr(ww410Strip(p.amt))) }));
     if (parts.some((p) => !p.cid)) { toast("У каждой части должна быть категория"); return; }
     if (parts.some((p) => p.amt === null || !(p.amt > 0))) { toast("У каждой части должна быть сумма больше нуля"); return; }
     const rest = Math.round((amount - parts.reduce((s, p) => s + p.amt, 0)) * 100) / 100;
@@ -5081,17 +5187,12 @@ function saveCredit(id) {
 function delCredit(id) { if (isObserver()) return; const c = S.credits.find((x) => x.id === id); if (!c) return; S.credits = S.credits.filter((x) => x.id !== id); save(); closeModal(); renderCredits(); ww2UndoToast("Кредит удалён", () => { S.credits.push(c); save(); renderCredits(); }); }
 
 /* ===================== coins (drag & drop quick entry) ===================== */
-function accBalance(id) {
-  const a = acc(id); if (!a) return 0;
-  let b = +a.balance0 || 0;
-  for (const t of S.transactions) { if (t.accountId !== id) continue; b += t.type === "income" ? +t.amount : -(+t.amount); }
-  return b;
-}
+function accBalance(id) { return accBalanceAsOf(id, todayStr()); }
 /* Виден ли счёт для периода `ym` (YYYY-MM). Редактирование суммы и «удаление»
    счёта не должны переписывать прошлое: если счёт скрыли/удалили сегодня, за
    предыдущие месяцы он всё равно должен быть виден таким, каким был тогда. */
 function accVisibleFor(a, ym) {
-  if (a.archivedFrom && ym >= a.archivedFrom.slice(0, 7)) return false;
+  if (a.archivedFrom ? ym >= a.archivedFrom.slice(0, 7) : a.archived) return false;
   return true;
 }
 /* Баланс счёта на конец выбранного периода (а не «прямо сейчас, суммарно за всё время»).
@@ -5419,9 +5520,10 @@ function monthDisplayFigures(ym) {
 }
 /* ---- прогноз остатка на счетах на конец выбранного месяца ---- */
 function projectedBalanceEnd(ym) {
-  let bal = balance();
+  // Включаем проводки до конца выбранного месяца и только неисполненную часть плана.
+  let bal = balance(ym + "-" + ww316DimOf(ym));
   let cur = todayStr().slice(0, 7);
-  while (cur <= ym) { const f = monthRemaining(cur); bal += f.income - f.expense; cur = ymShift(cur, 1); }
+  while (cur <= ym) { const f = ww44RemainingFor(cur); bal += f.income - f.expense; cur = ymShift(cur, 1); }
   return bal;
 }
 function renderPlanStats() {
@@ -5919,7 +6021,7 @@ window.addEventListener("resize", () => { if (activePage() === "analytics") rend
 function ww46LogDays() {
   const days = new Set();
   (S.transactions || []).forEach((t) => {
-    if (!t) return;
+    if (!t || t.transfer || t.type !== "expense") return;
     let d = null;
     if (t.createdAt) { const x = new Date(+t.createdAt); if (!isNaN(x)) d = ymdLocal(x); }
     if (!d) d = t.date;
@@ -5967,9 +6069,9 @@ function ww46Summary() {
     tz: (function () { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (e) { return ""; } })(),
     lastEntry: st.lastEntry,          /* ГГГГ-ММ-ДД последнего дня с записью */
     streak: st.streak,                /* длина серии на день lastEntry */
-    txToday: (function () { const t = todayStr(); return (S.transactions || []).filter((x) => x && x.createdAt && ymdLocal(new Date(+x.createdAt)) === t).length; })(),
+    txToday: (function () { const t = todayStr(); return (S.transactions || []).filter((x) => x && !x.transfer && x.type === "expense" && x.createdAt && ymdLocal(new Date(+x.createdAt)) === t).length; })(),
     balance: bal,
-    free: bal + rem.income - rem.expense,
+    free: bal - rem.expense,
     due: rem.expense,
     next: next,
   };
@@ -6032,7 +6134,7 @@ function ww46Handle() {
 
   if (typeof isObserver === "function" && isObserver()) { toast("Режим наблюдателя: добавление недоступно"); return; }
 
-  const amt = Math.round((+String(sp.get("amount") || "").replace(",", ".") || 0) * 100) / 100;
+  const amt = wwAmount(String(sp.get("amount") || "").replace(",", "."));
   const note = sp.get("note") || "";
   const catRec = ww46FindCat(sp.get("cat"), q);
   const accRec = ww46FindAcc(sp.get("acc"));
@@ -7055,24 +7157,25 @@ openCreditModal = function (id) {
 /* ===================== 6. Авто-бэкапы + отмена удаления ===================== */
 function ww2Snapshots() { try { return JSON.parse(localStorage.getItem(WW2K.snap)) || []; } catch (e) { return []; } }
 function ww2Snapshot(force) {
-  const snaps = ww2Snapshots(); const now = Date.now();
+  const snaps = ww2Snapshots(); const now = Math.max(Date.now(), (snaps.at(-1)?.t || 0) + 1);
   if (!force && snaps.length && now - snaps[snaps.length - 1].t < 6 * 3600 * 1000) return;
   snaps.push({ t: now, data: JSON.stringify(S) });
   while (snaps.length > 5) snaps.shift();
-  try { localStorage.setItem(WW2K.snap, JSON.stringify(snaps)); } catch (e) {}
+  try { localStorage.setItem(WW2K.snap, JSON.stringify(snaps)); } catch (e) { return false; }
   if (document.getElementById("ww-snap-list")) fillV2Settings();
+  return true;
 }
 async function ww2Restore(t) {
   if (isObserver()) return;
   const s = ww2Snapshots().find((x) => x.t === t); if (!s) return;
   if (!await wwConfirm("Текущие данные будут заменены. Перед заменой создадим ещё одну копию, так что откатиться будет можно.", { title: "Восстановить копию от " + new Date(t).toLocaleString("ru-RU") + "?", okText: "Восстановить" })) return;
-  ww2Snapshot(true);
-  try { S = JSON.parse(s.data); wwPersist(); location.reload(); } catch (e) { toast("Ошибка восстановления"); }
+  try { wwInstallBackup(JSON.parse(s.data)); location.reload(); } catch (e) { toast(e.message); }
 }
 const _save2 = save;
-save = function () { const _r = _save2(); ww2Snapshot(false); return _r; };  /* v4.02: пробрасываем результат — save() теперь возвращает false при переполнении хранилища */
+save = function () { const _r = _save2(); if (_r) ww2Snapshot(false); return _r; };  /* v4.02: пробрасываем результат — save() теперь возвращает false при переполнении хранилища */
 let _undoTimer = null;
 function ww2UndoToast(msg, fn, doneMsg) {
+  if (document.getElementById("ww-unsaved")) msg = "Изменения не сохранены на устройстве";
   const t = document.getElementById("toast"); if (!t) return;
   t.innerHTML = esc(msg) + ' <button id="ww-undo-btn" style="margin-left:10px;background:transparent;border:1px solid currentColor;border-radius:8px;color:inherit;padding:2px 10px;font:inherit;cursor:pointer">Отменить</button>';
   t.classList.add("show");
@@ -7080,12 +7183,20 @@ function ww2UndoToast(msg, fn, doneMsg) {
   document.getElementById("ww-undo-btn").onclick = () => { clearTimeout(_undoTimer); t.classList.remove("show"); t.textContent = ""; fn(); toast(doneMsg || "Восстановлено"); };
   _undoTimer = setTimeout(() => { t.classList.remove("show"); }, 6000);
 }
+function wwSelectedWithTransfers(ids) {
+  const groups = new Set(S.transactions.filter(t => ids.has(t.id) && t.transfer).map(t => t.transfer));
+  return S.transactions.filter(t => ids.has(t.id) || groups.has(t.transfer));
+}
 function delTx(id) {
   if (isObserver()) return;
-  const t = S.transactions.find((x) => x.id === id); if (!t) return;
-  S.transactions = S.transactions.filter((x) => x.id !== id);
+  const removed = wwSelectedWithTransfers(new Set([id]));
+  if (!removed.length) return;
+  const rows = new Set(removed);
+  S.transactions = S.transactions.filter(t => !rows.has(t));
   save(); render(activePage());
-  ww2UndoToast("Операция удалена", () => { S.transactions.push(t); save(); render(activePage()); });
+  ww2UndoToast(removed[0].transfer ? "Перевод удалён" : "Операция удалена", () => {
+    S.transactions.push(...removed); save(); render(activePage());
+  });
 }
 
 /* ===================== 7. Прогноз денежного потока (12 мес.) ===================== */
@@ -7096,17 +7207,14 @@ function ensureFlowCard() {
   card.insertAdjacentHTML("afterend", `<div class="card" style="margin-top:14px"><h2>Прогноз остатка на 12 месяцев</h2><div class="sub" style="margin:2px 0 8px">С учётом регулярных доходов/расходов и платежей по кредитам (включая льготные периоды).</div><canvas id="chart-flow" height="240" style="width:100%"></canvas><div class="sub" id="flow-note" style="margin-top:6px"></div></div>`);
 }
 function flowSeries() {
-  let bal = balance(); const out = []; const now = new Date();
-  for (let i = 1; i <= 12; i++) {
+  const out = [], now = new Date();
+  let pending = 0;
+  for (let i = 0; i <= 12; i++) {
     const d = new Date(now.getFullYear(), now.getMonth() + i, 15);
-    const ds = ymdLocal(d);
-    const inc = S.recurring.filter((r) => r.type === "income").reduce((s, r) => s + +r.amount, 0);
-    let exp = S.recurring.filter((r) => r.type === "expense").reduce((s, r) => s + +r.amount, 0);
-    for (const c of S.credits.filter((x) => x.status === "active")) {
-      exp += (c.graceFrom && c.graceTo && ds >= c.graceFrom.slice(0, 7) + "-01" && ds <= c.graceTo) ? +c.gracePayment : +c.payment;
-    }
-    bal += inc - exp;
-    out.push({ label: MONTHS[d.getMonth()].slice(0, 3), v: bal });
+    const ym = ymdLocal(d).slice(0, 7);
+    const f = ww44RemainingFor(ym);
+    pending += f.income - f.expense;
+    if (i) out.push({ label: MONTHS[d.getMonth()].slice(0, 3), v: balance(ym + "-" + ww316DimOf(ym)) + pending });
   }
   return out;
 }
@@ -7163,11 +7271,20 @@ function ensureTransferBtn() {
   const vb = document.getElementById("view-btn-ops");
   if (vb) vb.insertAdjacentHTML("beforebegin", `<button class="btn btn-ghost" id="ww-tr-btn" onclick="openTransferModal()">⇄ Перевод</button>`);
 }
-function openTransferModal() {
+function wwTransferPair(group) {
+  if (!group) return null;
+  const rows = S.transactions.filter(t => t.transfer === group);
+  const out = rows.find(t => t.type === "expense"), inc = rows.find(t => t.type === "income");
+  return rows.length === 2 && out && inc ? { out, inc } : null;
+}
+function openTransferModal(group, copy = false) {
   if (isObserver()) return;
-  const accs = S.accounts.filter((a) => !a.archived);
+  const pair = wwTransferPair(group);
+  if (group && !pair) { toast("Не найдена вторая часть перевода. Проверьте историю счетов."); return; }
+  const accs = S.accounts.filter(a => !a.archived || (pair && !copy &&
+    [pair.out.accountId, pair.inc.accountId].includes(a.id)));
   if (accs.length < 2) { toast("Нужно минимум два счёта"); return; }
-  showModal(`<div class="mhead"><h3>⇄ Перевод между счетами</h3><button class="x" onclick="closeModal()">✕</button></div>
+  showModal(`<div class="mhead"><h3>⇄ ${pair && !copy ? "Изменить перевод" : "Перевод между счетами"}</h3><button class="x" onclick="closeModal()">✕</button></div>
     <div class="fg-row">
       <div class="fg"><label>Со счёта</label><select id="tr-from">${accs.map((a) => `<option value="${a.id}">${esc(a.name)} · ${money(accBalance(a.id))}</option>`).join("")}</select></div>
       <div class="fg"><label>На счёт</label><select id="tr-to">${accs.map((a, i) => `<option value="${a.id}"${i === 1 ? " selected" : ""}>${esc(a.name)}</option>`).join("")}</select></div>
@@ -7177,20 +7294,36 @@ function openTransferModal() {
       <div class="fg"><label>Дата</label><input type="date" id="tr-date" value="${todayStr()}"></div>
       <div class="fg"><label>Комментарий</label><input id="tr-note" placeholder="Необязательно"></div>
     </div>
-    <button class="btn btn-primary" style="width:100%" onclick="saveTransfer()">Перевести</button>`);
+    <button class="btn btn-primary" style="width:100%" onclick="saveTransfer()">${pair && !copy ? "Сохранить" : "Перевести"}</button>`);
+  if (pair) {
+    const from = document.getElementById("tr-from");
+    if (!copy) from.dataset.group = group;
+    from.value = pair.out.accountId;
+    document.getElementById("tr-to").value = pair.inc.accountId;
+    document.getElementById("tr-amount").value = pair.out.amount;
+    document.getElementById("tr-note").value = pair.out.note === pair.inc.note ? pair.out.note || "" : "";
+    if (!copy) document.getElementById("tr-date").value = pair.out.date;
+  }
   wwFocus("tr-amount");
 }
 function saveTransfer() {
   if (isObserver()) return;
   const from = document.getElementById("tr-from").value, to = document.getElementById("tr-to").value;
-  const amount = parseFloat(document.getElementById("tr-amount").value);
+  const amount = wwAmount(document.getElementById("tr-amount").value);
   if (!amount || amount <= 0) { toast("Введите сумму"); return; }
-  if (from === to) { toast("Выберите разные счета"); return; }
+  if (!acc(from) || !acc(to) || from === to) { toast("Выберите разные счета"); return; }
   const date = document.getElementById("tr-date").value || todayStr();
   const note = document.getElementById("tr-note").value.trim();
-  const gid = uid();
-  S.transactions.push({ id: uid(), date, type: "expense", amount, accountId: from, categoryId: "c_tr_out", note: note || ("→ " + ((acc(to) || {}).name || "")), tags: ["перевод"], transfer: gid, createdAt: Date.now() });
-  S.transactions.push({ id: uid(), date, type: "income", amount, accountId: to, categoryId: "c_tr_in", note: note || ("← " + ((acc(from) || {}).name || "")), tags: ["перевод"], transfer: gid, createdAt: Date.now() + 1 });
+  const group = document.getElementById("tr-from").dataset.group;
+  const pair = wwTransferPair(group);
+  if (group && !pair) { toast("Перевод изменился. Откройте его заново."); return; }
+  const transfer = group || uid();
+  const make = (type, categoryId) => ({ id: uid(), type, categoryId, transfer, tags: ["перевод"], createdAt: Date.now() });
+  const out = pair ? pair.out : make("expense", "c_tr_out");
+  const inc = pair ? pair.inc : make("income", "c_tr_in");
+  Object.assign(out, { amount, date, accountId: from, note: note || "→ " + acc(to).name });
+  Object.assign(inc, { amount, date, accountId: to, note: note || "← " + acc(from).name });
+  if (!pair) S.transactions.push(out, inc);
   save(); closeModal(); render(activePage()); toast("Перевод " + money(amount) + " выполнен");
 }
 /* renderOps v2: переводы видны в списке, но не искажают итоги доходов/расходов */
@@ -7283,7 +7416,7 @@ function renderV2Settings() {
     <div class="card" id="ww-backup-card"><h2>🗄️ Резервные копии</h2>
       <div class="sub" style="margin:2px 0 10px"><b>На этом устройстве:</b> снимок раз в 6 часов, хранятся последние 5. Пропадут, если очистить данные браузера или сменить устройство.</div>
       <div id="ww-snap-list"></div>
-      <button class="btn btn-ghost btn-sm" style="margin-top:10px" onclick="ww2Snapshot(true);toast('Копия создана')">+ Создать копию сейчас</button>
+      <button class="btn btn-ghost btn-sm" style="margin-top:10px" onclick="toast(ww2Snapshot(true) ? 'Копия создана' : 'Не удалось создать копию')">+ Создать копию сейчас</button>
       <div style="border-top:1px solid var(--border);margin:14px 0 0;padding-top:12px">
         <div class="sub" style="margin-bottom:10px"><b>В облаке (Supabase):</b> снимок раз в сутки, хранятся последние 20. Переживают потерю телефона и очистку браузера.</div>
         <div id="ww-cloud-snap-list"><div class="sub">Загружаем…</div></div>
@@ -7356,7 +7489,7 @@ ww2Notify();
 <script>
 "use strict";
 /* ===================== WiseWallet v2.1: раздел «Пароли» + бейдж версии ===================== */
-const WW_VERSION = "4.46";
+const WW_VERSION = "4.47";
 
 function ww21Migrate() { if (!Array.isArray(S.passwords)) S.passwords = []; }
 ww21Migrate();
@@ -7773,12 +7906,8 @@ function ww342Guard() {
     /* v4.02: в демо-режиме запись тоже защищена от переполнения квоты */
     save = function () {
       S.updatedAt = Date.now();
-      try { localStorage.setItem(WW22_DEMO_KEY, JSON.stringify(S)); return true; }
-      catch (e) {
-        if (!wwIsQuotaError(e)) { console.error("Не удалось сохранить демо-состояние:", e); return false; }
-        if (!_wwQuotaWarned) { _wwQuotaWarned = true; try { toast("Память браузера заполнена — изменения не сохраняются"); } catch (err) {} }
-        return false;
-      }
+      try { localStorage.setItem(WW22_DEMO_KEY, JSON.stringify(S)); return wwLocalStatus(true); }
+      catch (e) { return wwLocalStatus(false); }
     };
     syncNow = async function () {};
     /* v3.4.2: жёсткая изоляция демо — любые прямые записи в основное хранилище перенаправляются в демо-хранилище */
@@ -9892,6 +10021,7 @@ try {
     var t = ((typeof S !== "undefined" && S.transactions) || []).find(function (x) { return x.id === id; });
     if (!t) return;
     if (typeof isObserver === "function" && isObserver()) { toast("Режим просмотра: редактирование недоступно"); return; }
+    if (t.transfer) return openTransferModal(t.transfer);
     window._txEditId = id;
     openTxModal({ _edit: true, type: t.type, categoryId: t.categoryId, amount: t.amount, accountId: t.accountId, sub: t.sub || "" });
     // Заполняем сразу: showModal вставляет разметку синхронно, поля уже есть.
@@ -10925,9 +11055,11 @@ function ww331AfterOps() {
 }
 async function ww331BulkDelete() {
   if (isObserver()) return;
-  const n = _ww331Sel.size; if (!n) return;
+  const rows = wwSelectedWithTransfers(_ww331Sel);
+  const n = rows.length; if (!n) return;
   if (!await wwConfirm(`Будет удалено операций: ${n}. Действие можно отменить кнопкой ↩ или Ctrl+Z.`, { title: "Удалить выбранные?", okText: "Удалить", danger: true })) return;
-  S.transactions = S.transactions.filter((t) => !_ww331Sel.has(t.id));
+  const removed = new Set(wwSelectedWithTransfers(_ww331Sel));
+  S.transactions = S.transactions.filter(t => !removed.has(t));
   _ww331Sel.clear(); save(); render(activePage()); toast("Удалено операций: " + n);
 }
 function ww331BulkCat() {
@@ -10937,6 +11069,7 @@ function ww331BulkCat() {
     <button class="btn btn-primary" style="width:100%" onclick="ww331BulkCatApply()">Применить</button>`);
 }
 function ww331BulkCatApply() {
+  if (wwSelectedWithTransfers(_ww331Sel).some(t => t.transfer)) { toast("Снимите выделение с переводов для смены категории"); return; }
   const cid = document.getElementById("ww331-bulkcat").value;
   const c = cat(cid); if (!c) return;
   let n = 0;
@@ -10952,7 +11085,7 @@ function ww331BulkCatApply() {
    должен понимать, что одним нажатием сведёт их к одной. */
 function ww331BulkDate() {
   if (isObserver() || !_ww331Sel.size) return;
-  const sel = S.transactions.filter((t) => _ww331Sel.has(t.id));
+  const sel = wwSelectedWithTransfers(_ww331Sel);
   const dates = Array.from(new Set(sel.map((t) => t.date))).sort();
   const spread = dates.length === 1
     ? "Сейчас у всех: " + fmtDay(dates[0])
@@ -10968,7 +11101,7 @@ function ww331BulkDateApply() {
   const d = inp && inp.value;
   if (!d || !/^\d{4}-\d{2}-\d{2}$/.test(d)) { toast("Выберите дату"); return; }
   let n = 0;
-  S.transactions.forEach((t) => { if (_ww331Sel.has(t.id)) { t.date = d; n++; } });
+  wwSelectedWithTransfers(_ww331Sel).forEach(t => { t.date = d; n++; });
   save(); closeModal(); render(activePage());
   toast("Дата изменена у " + n + " " + (n === 1 ? "операции" : "операций"));
 }
@@ -11697,17 +11830,12 @@ async function wwCloudRestore(id, when) {
     { title: "Восстановить из облака?", okText: "Восстановить" }
   )) return;
   try {
-    ww2Snapshot(true);
     await wwCloudSnapshot(false);
     var r = await fetch(ctx.url + "/rest/v1/ww_snapshots?id=eq." + encodeURIComponent(id) + "&select=data", { headers: ctx.H });
     if (!r.ok) throw new Error("HTTP " + r.status);
     var rows = await r.json();
     if (!rows.length || !rows[0].data) throw new Error("копия не найдена");
-    var restored = rows[0].data;
-    restored.updatedAt = Date.now();
-    Object.keys(S).forEach(function (k) { delete S[k]; });
-    Object.assign(S, restored);
-    wwPersist();
+    wwInstallBackup(rows[0].data);
     try { await syncNow(false); } catch (e) {}
     location.reload();
   } catch (e) {

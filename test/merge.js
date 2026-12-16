@@ -14,7 +14,8 @@
 "use strict";
 
 const path = require("path");
-const APP = "file://" + path.join(__dirname, "..", "index.html");
+const APP = "http://wise.test/index.html";
+const src = path.join(__dirname, "..", "index.html");
 
 function loadPlaywright() {
   for (const id of ["playwright", "/opt/npm-tools/node_modules/playwright"]) {
@@ -372,7 +373,7 @@ async function run() {
   else if (require("fs").existsSync("/usr/bin/google-chrome")) launch.executablePath = "/usr/bin/google-chrome";
   const browser = await chromium.launch(launch);
   const ctx = await browser.newContext();
-  await ctx.route("**/*", (r) => (r.request().url().startsWith("file:") ? r.continue() : r.abort()));
+  await ctx.route("**/*", (r) => (r.request().url() === APP ? r.fulfill({path:src}) : r.abort()));
   await ctx.addInitScript(() => {
     Object.defineProperty(navigator, "onLine", { get: () => false, configurable: true });
   });

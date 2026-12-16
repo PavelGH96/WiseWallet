@@ -21,7 +21,8 @@
 "use strict";
 
 const path = require("path");
-const APP = "file://" + path.join(__dirname, "..", "index.html");
+const APP = "http://wise.test/index.html";
+const src = path.join(__dirname, "..", "index.html");
 
 function loadPlaywright() {
   for (const id of ["playwright", "/opt/npm-tools/node_modules/playwright"]) {
@@ -73,7 +74,7 @@ async function device(browser, name) {
   const ctx = await browser.newContext();            /* свой localStorage = отдельное устройство */
   await ctx.route("**/*", async (route) => {
     const r = route.request(), u = r.url();
-    if (u.startsWith("file:")) return route.continue();
+    if (u === APP) return route.fulfill({path:src});
     if (u.includes("/rest/v1/ww_user_state")) return route.fulfill(serve(u, r.method(), r.postData()));
     return route.abort();
   });
@@ -141,6 +142,29 @@ async function run() {
   await A.sync(); await B.sync(); await A.sync(); await B.sync();
   eq("удаление и правка разных записей: первый", await A.list(), "a1:222,b1:999");
   eq("удаление и правка разных записей: второй", await B.list(), "a1:222,b1:999");
+
+  /* Обе стороны перевода должны пройти слияние и удаление вместе. */
+  await A.run(() => {
+    openTransferModal();
+    document.getElementById("tr-amount").value = "3000";
+    saveTransfer();
+  });
+  await A.sync(); await B.sync();
+  const pair = () => S.transactions.filter(t => t.transfer).map(t => t.amount).join(",");
+  eq("на второе устройство приходит полный перевод", await B.run(pair), "3000,3000");
+  await B.run(() => {
+    editTx(S.transactions.find(t => t.transfer).id);
+    document.getElementById("tr-amount").value = "450";
+    saveTransfer();
+  });
+  await B.sync(); await A.sync();
+  eq("правка перевода приходит на оба счёта", await A.run(pair), "450,450");
+  await A.run(() => delTx(S.transactions.find(t => t.transfer).id));
+  await A.sync(); await B.sync();
+  eq("перевод исчезает на втором устройстве целиком", await B.run(pair), "");
+  await A.run(() => document.getElementById("ww-undo-btn").click());
+  await A.sync(); await B.sync();
+  eq("отмена удаления восстанавливает обе строки", await B.run(pair), "450,450");
 
   /* главное: когда всё сошлось, синхронизация обязана молчать */
   const before = writes;
