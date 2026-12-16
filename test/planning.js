@@ -88,6 +88,30 @@ async function run() {
       });
     });
     assert.ok(match);
+    const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+    const keys = [...html.matchAll(/WW28_ICONS\.([\p{L}\d_]+)/gu)].map(m=>m[1]);
+    assert.deepEqual(await page.evaluate(keys=>keys.filter(k=>!WW28_ICONS[k]),keys),[]);
+    await page.evaluate(()=>{ nav("dashboard"); renderCoins(); });
+    assert.ok(await page.evaluate(()=>{
+      const discs = [...document.querySelectorAll(".coin:not(.add) .disc")];
+      return discs.length > 5 && discs.every(d=>d.querySelector('svg.wwi[fill="none"][stroke="currentColor"]')) &&
+        Object.values(WW28_EMOJI).every(key=>WW28_ICONS[key]?.startsWith("<svg")) &&
+        ww28Icon("☕️") === WW28_ICONS.cup && ww28Icon("🎬") === WW28_ICONS.gift &&
+        ww28Icon("unknown","Одежда") === WW28_ICONS.shirt &&
+        ww28Icon("<b>") === WW28_ICONS.pin && ww28Icon("constructor") === WW28_ICONS.pin;
+    }));
+    await page.evaluate(()=>{ nav("settings"); addCategory(); });
+    await page.fill("#nc-name","Тест иконок");
+    await page.click(".ww-picker summary");
+    await page.click('.ww-picker [title="Кафе"]');
+    await page.click('[onclick="saveNewCategory()"]');
+    assert.equal(await page.evaluate(()=>S.categories.find(c=>c.name==="Тест иконок").icon),"☕");
+    await page.evaluate(()=>{ renameCategory(S.categories.find(c=>c.name==="Тест иконок").id); });
+    await page.click("#ww-dlg-ok");
+    await page.click("#ww-dlg summary");
+    await page.click('#ww-dlg [title="Одежда"]');
+    await page.click("#ww-dlg .btn-primary");
+    assert.equal(await page.evaluate(()=>S.categories.find(c=>c.name==="Тест иконок").icon),"👕");
     assert.deepEqual(errors,[]);
     console.log("Проверки финансового плана прошли");
   } finally { await browser.close(); }

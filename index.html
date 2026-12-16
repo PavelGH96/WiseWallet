@@ -21,6 +21,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Manrope:wght@400;500;600;700;800&family=Playfair+Display:wght@500&display=swap" rel="stylesheet">
 <link rel="icon" href="icon-192.png">
+<script src="./js/icons.js?ww=5.00"></script>
 <script src="./js/ledger.js?ww=5.00"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
 <style>
@@ -72,7 +73,7 @@ input,select,textarea{font-family:inherit;font-size:15px;color:var(--text)}
 /* ---- rail nav (desktop) ---- */
 .rail{position:fixed;left:0;top:0;bottom:0;width:250px;background:var(--glass);backdrop-filter:saturate(180%) blur(24px);-webkit-backdrop-filter:saturate(180%) blur(24px);border-right:1px solid var(--border);display:flex;flex-direction:column;align-items:stretch;padding:20px 14px;gap:2px;z-index:var(--z-nav);overflow-y:auto;transition:width .16s ease}
 .rail .logo{display:flex;align-items:center;gap:10px;padding:4px 8px;font-family:var(--font-d);font-weight:700;font-size:17px;letter-spacing:-.02em;color:var(--text);flex-shrink:0;overflow:hidden;flex:1;min-width:0}
-.rail .logo::before{content:"💳";font-size:19px;flex-shrink:0}
+.rail .logo::before{content:"W";font-size:19px;flex-shrink:0}
 .rail .logo span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:opacity .12s ease}
 .logo-row{display:flex;align-items:center;gap:4px;margin-bottom:18px}
 .rail-pin{width:30px;height:30px;border-radius:var(--radius-s);display:flex;align-items:center;justify-content:center;color:var(--t3);flex-shrink:0;transition:background .12s,transform .16s ease}
@@ -2159,7 +2160,7 @@ function applyRailCollapse() {
   if (pin) pin.title = on ? "Закрепить меню развёрнутым" : "Свернуть меню до иконок";
 }
 function isObserver() {
-  if (S.settings.observerMode) { toast("👀 Режим наблюдателя — только просмотр"); return true; }
+  if (S.settings.observerMode) { toast("Режим наблюдателя — только просмотр"); return true; }
   return false;
 }
 function applyObserverMode() {
@@ -2220,48 +2221,11 @@ function ww35AddSub(categoryId, name) {
   return name;
 }
 const acc = (id) => S.accounts.find((a) => a.id === id);
-/* ===================== системные SVG-иконки =====================
-   Эмодзи остаются там, где иконку выбирает пользователь (категории, счета,
-   цели). Служебные значки — кнопки, статусы, пустые состояния — рисуем сами:
-   они одинаковы на всех платформах, красятся под тему через currentColor
-   и масштабируются по font-size родителя (width:1em). */
-const wwiSvg = (d) => `<svg class="wwi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-const WWI = {
-  bank: wwiSvg('<path d="M3.5 9L12 4.5 20.5 9"/><path d="M4.5 9.5h15"/><path d="M6.5 10v6.5M10.2 10v6.5M13.8 10v6.5M17.5 10v6.5"/><path d="M4 19.5h16"/>'),
-  calendar: wwiSvg('<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 9.5h17"/><path d="M8 3.5v3M16 3.5v3"/>'),
-  wallet: wwiSvg('<rect x="3.2" y="6.5" width="17.6" height="12.5" rx="2.2"/><path d="M15.6 12.8h5.2"/><circle cx="17.3" cy="12.8" r="1"/>'),
-  inbox: wwiSvg('<path d="M5.6 5.2h12.8l2.1 8.3v4a2 2 0 0 1-2 2H5.5a2 2 0 0 1-2-2v-4z"/><path d="M3.5 13.5h4l1.5 3h6l1.5-3h4"/>'),
-  lock: wwiSvg('<rect x="4.5" y="10.5" width="15" height="9.5" rx="2"/><path d="M8 10.5V7.8a4 4 0 0 1 8 0v2.7"/>'),
-  unlock: wwiSvg('<rect x="4.5" y="10.5" width="15" height="9.5" rx="2"/><path d="M8 10.5V7.8a4 4 0 0 1 7.6-1.7"/>'),
-  eye: wwiSvg('<path d="M2.5 12S6 5.8 12 5.8 21.5 12 21.5 12 18 18.2 12 18.2 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>'),
-  pencil: wwiSvg('<path d="M14.8 5.2l4 4"/><path d="M4.5 19.5l1-4.2 9.6-9.6a1.6 1.6 0 0 1 2.3 0l1.9 1.9a1.6 1.6 0 0 1 0 2.3l-9.6 9.6z"/>'),
-  trash: wwiSvg('<path d="M4.5 6.8h15"/><path d="M9.5 6.8V5.2a1.4 1.4 0 0 1 1.4-1.4h2.2a1.4 1.4 0 0 1 1.4 1.4v1.6"/><path d="M6.5 6.8l.9 12a1.6 1.6 0 0 0 1.6 1.5h6a1.6 1.6 0 0 0 1.6-1.5l.9-12"/><path d="M10.4 10.5v6M13.6 10.5v6"/>'),
-  link: wwiSvg('<path d="M10.5 13.5a3.5 3.5 0 0 0 5 0l3-3a3.5 3.5 0 0 0-5-5l-1.2 1.2"/><path d="M13.5 10.5a3.5 3.5 0 0 0-5 0l-3 3a3.5 3.5 0 0 0 5 5l1.2-1.2"/>'),
-  chart: wwiSvg('<path d="M4 20h16"/><rect x="5.5" y="11" width="3.4" height="6.5" rx=".8"/><rect x="10.3" y="7" width="3.4" height="10.5" rx=".8"/><rect x="15.1" y="13.5" width="3.4" height="4" rx=".8"/>'),
-  calculator: wwiSvg('<rect x="5" y="3.5" width="14" height="17" rx="2"/><rect x="7.8" y="6.3" width="8.4" height="3.2" rx=".7"/><path d="M8.2 13h.01M12 13h.01M15.8 13h.01M8.2 16.6h.01M12 16.6h.01M15.8 16.6h.01"/>'),
-  bulb: wwiSvg('<path d="M9.2 17.5h5.6"/><path d="M10 20.3h4"/><path d="M12 3.5a5.6 5.6 0 0 1 3.4 10.1c-.6.5-.9 1.1-.9 1.8H9.5c0-.7-.3-1.3-.9-1.8A5.6 5.6 0 0 1 12 3.5z"/>'),
-  folder: wwiSvg('<path d="M3.5 7.2a2 2 0 0 1 2-2h3.4l2 2.4h7.6a2 2 0 0 1 2 2v8.2a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>'),
-  trophy: wwiSvg('<path d="M8 4.5h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5.6a2.4 2.4 0 0 0 2.4 4"/><path d="M16 6h2.4a2.4 2.4 0 0 1-2.4 4"/><path d="M12 13.5v3.2"/><path d="M9 19.8h6"/>'),
-  target: wwiSvg('<circle cx="12" cy="12" r="7.6"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1.1"/>'),
-  check: wwiSvg('<circle cx="12" cy="12" r="8.2"/><path d="M8.6 12.3l2.4 2.4 4.4-4.8"/>'),
-  doc: wwiSvg('<path d="M6 3.5h8.5L18.5 8v12.5H6z"/><path d="M14 3.6V8h4.4"/><path d="M8.8 12.5h6.4M8.8 15.8h4.4"/>'),
-  clipboard: wwiSvg('<rect x="5.5" y="5" width="13" height="15.5" rx="2"/><rect x="9" y="3" width="6" height="3.4" rx="1.1"/><path d="M9 11h6M9 14.6h4"/>'),
-  bolt: wwiSvg('<path d="M13 2.5L5.5 13H11l-1 8.5L18.5 11H13z"/>'),
-  pin: wwiSvg('<path d="M12 16.5V21"/><path d="M8.5 3.5h7l-.9 6 2.6 3.2a1 1 0 0 1-.8 1.6H7.6a1 1 0 0 1-.8-1.6l2.6-3.2z"/>'),
-};
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[m]));
 const MONTHS = ["январь","февраль","март","апрель","май","июнь","июль","август","сентябрь","октябрь","ноябрь","декабрь"];
 const MONTHS_GEN = ["января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря"];
 const fmtDay = (d) => { const x = new Date(d + "T00:00:00"); return x.getDate() + " " + MONTHS_GEN[x.getMonth()]; };
 function toast(msg) { if (document.getElementById("ww-unsaved")) msg = "Изменения не сохранены на устройстве"; const t = document.getElementById("toast"); t.textContent = msg; t.classList.add("show"); setTimeout(() => t.classList.remove("show"), 1800); }
-/* v3.37: настоящая ww28Icon объявлена ниже, в отдельном блоке <script>. Пока браузер
-   до него не дошёл, ранний рендер дашборда падал с "ww28Icon is not defined" и обрывался
-   на середине (иконки и топ категорий не дорисовывались). Ставим безопасную заглушку —
-   настоящая функция перезапишет её, как только её блок будет разобран. */
-if (typeof window.ww28Icon !== "function") {
-  window.ww28Icon = function (ic, name) { return esc(String(ic || "•")); };
-}
-
 function currentPayment(c) {
   const t = todayStr();
   if (c.graceFrom && c.graceTo && t >= c.graceFrom && t <= c.graceTo) return { amount: c.gracePayment, grace: true };
@@ -2362,7 +2326,7 @@ function render(page) {
 const VIEW_DEFAULTS = { ops: "list", credits: "cards", budgets: "list", goals: "cards", planner: "cards", links: "list" };
 function viewMode(page) { return (S.settings.viewMode && S.settings.viewMode[page]) || VIEW_DEFAULTS[page] || "cards"; }
 function viewBtnHtml(page) {
-  const icon = viewMode(page) === "list" ? "≡" : "▦";
+  const icon = viewMode(page) === "list" ? WW28_ICONS.list : WW28_ICONS.layoutgrid;
   return `<button class="btn btn-ghost view-btn" onclick="toggleViewMenu('${page}', this)">${icon} Вид</button>`;
 }
 function toggleViewMenu(page, btn) {
@@ -2458,7 +2422,7 @@ function renderReminders() {
     const when = x.days <= 0 ? "сегодня" : x.days === 1 ? "завтра" : "через " + x.days + " дн.";
     const rs = isGrace ? ("Льготная ставка закончится " + when + " — платёж вырастет") : (when + " · " + x.date.getDate() + " " + MONTHS_GEN[x.date.getMonth()]);
     return `<div class="reminder-row${soon ? " urgent" : ""}${isInc ? " income" : ""}">
-      <div class="ic">${isGrace ? "⚠️" : (typeof WW28_ICONS !== "undefined" ? (x.kind === "credit" ? WW28_ICONS.bank : isInc ? WW28_ICONS.banknote : WW28_ICONS.pin) : "📌")}</div>
+      <div class="ic">${isGrace ? WW28_ICONS.trianglealert : x.kind === "credit" ? WWI.bank : isInc ? WW28_ICONS.banknote : WW28_ICONS.pin}</div>
       <div class="rmain"><div class="rt">${esc(x.name)}</div><div class="rs">${rs}</div></div>
       <div class="ramt${isInc ? " pos" : ""}">${isGrace ? "→ " : isInc ? "+" : ""}${money(x.amount)}</div>
       <button class="x" onclick="dismissReminder('${x.key}')" title="Скрыть">✕</button>
@@ -2635,14 +2599,14 @@ function renderDash() {
     const dl = prevSum ? Math.round((sum - prevSum) / prevSum * 100) : null;
     const dlTxt = dl === null ? "" : ` <span class="sub">${dl > 0 ? "↑" : dl < 0 ? "↓" : "="}${Math.abs(dl)}%</span>`;
     return `<div class="row ww424-row" role="button" tabindex="0" title="Показать траты категории" onclick="ww424Cat('${cid}')"><div class="ic">${ww28Icon(c.icon, c.name)}</div><div class="rmain"><div class="rt">${esc(c.name)}${dlTxt}</div><div class="progress" style="margin-top:4px"><i style="width:${pct}%;background:var(--red)"></i></div></div><div class="ramt">${money(sum)}</div></div>`;
-  }).join("") + (catRest > 0.01 ? `<div class="row ww424-row" role="button" tabindex="0" title="Что входит в «Остальное»" onclick="ww424Rest()"><div class="ic">•••</div><div class="rmain"><div class="rt">Остальное <span class="sub">${restRows.length} кат.</span></div><div class="progress" style="margin-top:4px"><i style="width:${catTotal ? Math.round((catRest / catTotal) * 100) : 0}%;background:var(--t3)"></i></div></div><div class="ramt">${money(catRest)}</div></div>` : "") : (isFuturePeriod ? '<div class="empty"><div class="big">' + WWI.calendar + '</div>Нет регулярных платежей и кредитов для плана</div>' : '<div class="empty"><div class="big">📝</div>Расходов в этом периоде ещё нет.<br>Добавьте операцию кнопкой «+»</div>');
+  }).join("") + (catRest > 0.01 ? `<div class="row ww424-row" role="button" tabindex="0" title="Что входит в «Остальное»" onclick="ww424Rest()"><div class="ic">•••</div><div class="rmain"><div class="rt">Остальное <span class="sub">${restRows.length} кат.</span></div><div class="progress" style="margin-top:4px"><i style="width:${catTotal ? Math.round((catRest / catTotal) * 100) : 0}%;background:var(--t3)"></i></div></div><div class="ramt">${money(catRest)}</div></div>` : "") : (isFuturePeriod ? '<div class="empty"><div class="big">' + WWI.calendar + '</div>Нет регулярных платежей и кредитов для плана</div>' : '<div class="empty"><div class="big">' + WW28_ICONS.doc + '</div>Расходов в этом периоде ещё нет.<br>Добавьте операцию кнопкой «+»</div>');
   try { ww423Bars(document.getElementById("dash-cats")); } catch (e) {}
 
   // ---- операции за период ----
   const recH2 = document.getElementById("dash-recent-h2");
   if (recH2) recH2.textContent = period.type === "all" ? "Последние операции" : "Операции " + phrase;
   const recent = [...tx].sort((a, b) => b.date.localeCompare(a.date) || (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 8);
-  document.getElementById("dash-recent").innerHTML = recent.length ? recent.map(txRow).join("") : '<div class="empty"><div class="big">👋</div>Операций в этом периоде нет</div>';
+  document.getElementById("dash-recent").innerHTML = recent.length ? recent.map(txRow).join("") : '<div class="empty"><div class="big">' + WW28_ICONS.inbox + '</div>Операций в этом периоде нет</div>';
 }
 function txRow(t) {
   const c = cat(t.categoryId) || { icon: t.type === "income" ? "💵" : "📌", name: "Без категории" };
@@ -2703,7 +2667,7 @@ function ww403SplitRender() {
   if (subFg) subFg.style.display = _txSplit ? "none" : "";   /* у каждой части своя категория, общая подкатегория теряет смысл */
   if (!_txSplit) { box.innerHTML = ""; return; }
   const cats = S.categories.filter((c) => c.type === txType);
-  const opts = (sel) => cats.map((c) => `<option value="${c.id}"${c.id === sel ? " selected" : ""}>${esc(c.icon + " " + c.name)}</option>`).join("");
+  const opts = (sel) => cats.map((c) => `<option value="${c.id}"${c.id === sel ? " selected" : ""}>${esc(c.name)}</option>`).join("");
   box.innerHTML = '<label>Части чека</label>' +
     _txSplit.map((p, i) =>
       '<div class="ww403-split-row">' +
@@ -2732,7 +2696,7 @@ function ww408RecurMenu(id) {
   showModal('<div class="mhead"><h3>' + esc(r.name) + '</h3><button class="x" onclick="closeModal()">✕</button></div>' +
     '<div class="sub" style="margin:-4px 0 10px">' + (r.day ? r.day + ' числа · ' : "") + money(r.amount) + '</div>' +
     '<div class="ww26-sheet">' +
-    '<div class="opt" onclick="closeModal();openRecurModal(\'' + id + '\')"><span>✎ Изменить шаблон</span></div>' +
+    '<div class="opt" onclick="closeModal();openRecurModal(\'' + id + '\')"><span>' + WW28_ICONS.pencil + ' Изменить шаблон</span></div>' +
     '<div class="opt" onclick="closeModal();delRecur(\'' + id + '\')"><span style="color:var(--red)">✕ Удалить</span></div>' +
     '</div>');
 }
@@ -2740,11 +2704,11 @@ function ww404RowMenu(id) {
   const t = S.transactions.find((x) => x.id === id);
   if (!t) return;
   const c = cat(t.categoryId) || { icon: "📌", name: "Без категории" };
-  showModal('<div class="mhead"><h3>' + esc(c.icon + " " + c.name) + '</h3><button class="x" onclick="closeModal()">✕</button></div>' +
+  showModal('<div class="mhead"><h3>' + ww28Icon(c.icon,c.name) + " " + esc(c.name) + '</h3><button class="x" onclick="closeModal()">✕</button></div>' +
     '<div class="sub" style="margin:-4px 0 10px">' + esc(fmtDay(t.date)) + ' · ' + moneySign(t.amount, t.type) + (t.note ? ' · ' + esc(t.note) : "") + '</div>' +
     '<div class="ww26-sheet">' +
     '<div class="opt" onclick="closeModal();dupTx(\'' + id + '\')"><span>⧉ Повторить операцию</span></div>' +
-    '<div class="opt" onclick="closeModal();editTx(\'' + id + '\')"><span>✎ Изменить</span></div>' +
+    '<div class="opt" onclick="closeModal();editTx(\'' + id + '\')"><span>' + WW28_ICONS.pencil + ' Изменить</span></div>' +
     '<div class="opt" onclick="closeModal();delTx(\'' + id + '\')"><span style="color:var(--red)">✕ Удалить</span></div>' +
     '</div>');
 }
@@ -3066,7 +3030,7 @@ function renderCredits() {
   const _crShown = S.credits.filter(crCreditInPeriod);
   if (!_crShown.length) {
     listEl.className = "section card";
-    listEl.innerHTML = '<div class="empty"><div class="big">\ud83d\uddd3\ufe0f</div>\u041d\u0435\u0442 \u043a\u0440\u0435\u0434\u0438\u0442\u043e\u0432 \u0437\u0430 \u044d\u0442\u043e\u0442 \u043f\u0435\u0440\u0438\u043e\u0434</div>';
+    listEl.innerHTML = '<div class="empty"><div class="big">' + WWI.calendar + '</div>\u041d\u0435\u0442 \u043a\u0440\u0435\u0434\u0438\u0442\u043e\u0432 \u0437\u0430 \u044d\u0442\u043e\u0442 \u043f\u0435\u0440\u0438\u043e\u0434</div>';
   } else if (viewMode("credits") === "list") {
     listEl.className = "section card";
     listEl.innerHTML = _crShown.map(creditRow).join("");
@@ -3264,16 +3228,11 @@ function drawDonut(cv, entries, total, subLabel) {
         ctx.fillStyle = cardBg; ctx.fill();
         ctx.lineWidth = 2; ctx.strokeStyle = PALETTE[i % PALETTE.length]; ctx.stroke();
         if (e[2]) {
-          /* v4.27: рисуем тот же линейный значок, что и в списке под кольцом.
-             Если его нет в наборе (например, «•••» у «Остального») или картинка
-             ещё не догрузилась — показываем эмодзи, как раньше. */
+          /* После загрузки SVG обновляем подписи кольца. */
           const img = ww427IconImg(e[2], e[0], cssVar("--text"), () => { if (!cv._donutAnim && !cv._ww405raf) decorations(); });
           if (img && img.__ready) {
             const sz = br * 1.25;
             ctx.drawImage(img, bx - sz / 2, by - sz / 2, sz, sz);
-          } else {
-            ctx.font = Math.round(br * 1.05) + "px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-            ctx.fillStyle = cssVar("--text"); ctx.fillText(e[2], bx, by + 1);
           }
         }
         /* v4.26: процент показываем у КАЖДОЙ дольки, у которой нарисован
@@ -3321,7 +3280,7 @@ function renderAnalytics() {
     isPlan = true;
     S.recurring.filter((r) => r.type === "expense").forEach((r) => { data[r.name] = +r.amount; icons[r.name] = (cat(r.categoryId) || { icon: "📌" }).icon; });
     const cp = S.credits.filter((c) => c.status === "active").reduce((s, c) => s + currentPayment(c).amount, 0);
-    if (cp) { data["Платежи по кредитам"] = cp; icons["Платежи по кредитам"] = WWI.bank; }
+    if (cp) { data["Платежи по кредитам"] = cp; icons["Платежи по кредитам"] = "🏦"; }
   }
   const entries = Object.entries(data).sort((a, b) => b[1] - a[1]).slice(0, 8);
   const total = entries.reduce((s, e) => s + e[1], 0);
@@ -3433,7 +3392,7 @@ function ww424Cat(cid) {
       ' на <b>' + money(total) + '</b></div>' +
     (list.length
       ? '<div class="ww-scrollable" style="max-height:56vh;overflow:auto">' + list.map(txRow).join("") + '</div>'
-      : '<div class="empty"><div class="big">📝</div>Операций в этом периоде нет</div>'));
+      : '<div class="empty"><div class="big">' + WW28_ICONS.doc + '</div>Операций в этом периоде нет</div>'));
 }
 function ww424Rest() {
   const ctx = ww424Ctx(); if (!ctx) return;
@@ -3693,7 +3652,7 @@ function wwRunSettingsExt() {
 }
 function renderSettings() {
   document.getElementById("theme-grid").innerHTML = THEMES.map((t) => `<button class="theme-sw${(S.settings.theme || "t9") === t.id ? " active" : ""}" onclick="setTheme('${t.id}')" aria-label="Тема ${t.name}"><i style="background:linear-gradient(135deg,${t.colors[0]} 50%,${t.colors[1]} 50%)"></i><span>${t.name}</span></button>`).join("");
-  document.getElementById("acc-list").innerHTML = S.accounts.map((a) => `<div class="row"><div class="ic">${typeof WW28_ICONS !== "undefined" ? (a.type === "cash" ? WW28_ICONS.banknote : WW28_ICONS.card) : "💳"}</div><div class="rmain"><div class="rt">${esc(a.name)}${a.archived ? ' <span class="sub">(архив)</span>' : ""}</div></div>${a.archived ? `<button class="btn btn-ghost btn-sm" onclick="restoreAccount('${a.id}')" title="Вернуть в список">↩ Вернуть</button>` : ""}<button class="btn btn-ghost btn-sm" onclick="renameAccount('${a.id}')">✎</button></div>`).join("");
+  document.getElementById("acc-list").innerHTML = S.accounts.map((a) => `<div class="row"><div class="ic">${ww28AccIcon(a)}</div><div class="rmain"><div class="rt">${esc(a.name)}${a.archived ? ' <span class="sub">(архив)</span>' : ""}</div></div>${a.archived ? `<button class="btn btn-ghost btn-sm" onclick="restoreAccount('${a.id}')" title="Вернуть в список">${WW28_ICONS.undo2} Вернуть</button>` : ""}<button class="btn btn-ghost btn-sm" onclick="renameAccount('${a.id}')" title="Переименовать счёт">${WWI.pencil}</button></div>`).join("");
   document.getElementById("cat-list").innerHTML = S.categories.map((c) => {
     const used = S.transactions.filter((t) => t.categoryId === c.id).length;
     const sys = c.id === "c_credit" || c.id === "c_tr_in" || c.id === "c_tr_out";
@@ -3813,7 +3772,7 @@ function renderRecurList() {
       const isPaid = ww30IsPaid(posted, +r.amount);
       paySwitch = `<button class="ww30-sw${isPaid ? " on" : ""}" role="switch" aria-checked="${isPaid}" onclick="event.stopPropagation();ww30Toggle('recur','${r.id}','${ym}')" title="${isPaid ? "Вернуть в «К оплате»" : "Отметить оплаченным за " + ym}"><span class="knob"></span><span class="swlbl">${isPaid ? "Оплачено" : "Оплатить"}</span></button>`;
     }
-    return `<div class="row" data-sid="${r.id}"><div class="ic">${ww28Icon(c.icon, c.name)}</div><div class="rmain"><div class="rt">${who}${esc(r.name)}${rcPeriodTag(r)}</div><div class="rs">${esc(c.name)} · ${r.day} числа</div></div><div class="ramt" style="color:var(--${r.type === "income" ? "green" : "red"})">${r.type === "income" ? "+" : "−"}${money(r.amount)}</div>${paySwitch}<button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();renameRecur('${r.id}')" title="Переименовать">${WWI.pencil}</button><button class="btn btn-ghost btn-sm" onclick="openRecurModal('${r.id}')" title="Изменить">⚙</button></div>`;
+    return `<div class="row" data-sid="${r.id}"><div class="ic">${ww28Icon(c.icon, c.name)}</div><div class="rmain"><div class="rt">${who}${esc(r.name)}${rcPeriodTag(r)}</div><div class="rs">${esc(c.name)} · ${r.day} числа</div></div><div class="ramt" style="color:var(--${r.type === "income" ? "green" : "red"})">${r.type === "income" ? "+" : "−"}${money(r.amount)}</div>${paySwitch}<button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();renameRecur('${r.id}')" title="Переименовать">${WWI.pencil}</button><button class="btn btn-ghost btn-sm" onclick="openRecurModal('${r.id}')" title="Изменить">${WW28_ICONS.settings}</button></div>`;
   }).join("");
 }
 
@@ -3848,7 +3807,7 @@ function openRecurModal(id, forceType) {
       <div class="fg"><label>Категория</label><select id="rc-cat"></select></div>
       <div class="fg"><label>День месяца</label><input type="number" min="1" max="31" id="rc-day" value="${r ? r.day : 1}"></div>
     </div>
-    <div class="fg"><label>Кому (для бейджа в календаре и платежах)</label><select id="rc-who">${[["", "— не указано"], ["me", "👤 Я"], ["wife", "👩 Жена"], ["both", "👥 Общее"]].map(([k, l]) => `<option value="${k}"${(r?.who || "") === k ? " selected" : ""}>${l}</option>`).join("")}</select></div>
+    <div class="fg"><label>Кому (для бейджа в календаре и платежах)</label><select id="rc-who">${[["", "— не указано"], ["me", "Я"], ["wife", "Жена"], ["both", "Общее"]].map(([k, l]) => `<option value="${k}"${(r?.who || "") === k ? " selected" : ""}>${l}</option>`).join("")}</select></div>
     <div style="display:flex;gap:10px"><button class="btn btn-primary" style="flex:1" onclick="saveRecur('${id || ""}')">Сохранить</button>${r ? `<button class="btn btn-danger" onclick="delRecur('${r.id}')">Удалить</button>` : ""}</div>`);
   recurCatOptions(r ? r.categoryId : null);
   wwFocus("rc-name");
@@ -3857,7 +3816,7 @@ function recurCatOptions(sel) {
   const type = document.getElementById("rc-type").value;
   const cats = S.categories.filter((c) => c.type === type);
   const cur = (sel !== undefined && sel !== null) ? sel : (document.getElementById("rc-cat").value || "");
-  document.getElementById("rc-cat").innerHTML = cats.map((c) => `<option value="${c.id}"${c.id === cur ? " selected" : ""}>${c.icon} ${esc(c.name)}</option>`).join("");
+  document.getElementById("rc-cat").innerHTML = cats.map((c) => `<option value="${c.id}"${c.id === cur ? " selected" : ""}> ${esc(c.name)}</option>`).join("");
 }
 function saveRecur(id) {
   const name = document.getElementById("rc-name").value.trim();
@@ -3899,9 +3858,12 @@ async function renameCategory(id) {
     validate: (v) => (v || "").trim() ? "" : "Введите название",
   });
   if (name === null) return;
-  const icon = await wwPrompt("Один эмодзи. Оставьте как есть, если менять не нужно.", {
-    title: "Иконка категории", defaultValue: c.icon || "📌", okText: "Сохранить",
-  });
+  const icon = await _dlgOpen(`<h3>Иконка категории</h3>
+    ${wwIconPicker("rename-icon", c.icon || "📌", name)}
+    <div style="display:flex;gap:8px;margin-top:16px">
+      <button class="btn btn-ghost" onclick="_dlgClose(null)">Отмена</button>
+      <button class="btn btn-primary" onclick="_dlgClose(document.getElementById('rename-icon').value)">Сохранить</button>
+    </div>`);
   if (icon === null) return;
   c.name = name.trim();
   c.icon = (icon || "").trim() || c.icon || "📌";
@@ -3941,8 +3903,8 @@ function addCategory() {
     <div class="fg"><label>Тип</label><div class="seg" id="nc-seg">
       <button class="active exp" onclick="ncSetType('expense',this)">Расход</button>
       <button onclick="ncSetType('income',this)">Доход</button></div></div>
-    <div class="fg"><label>Иконка</label><input id="nc-icon" value="📌" maxlength="4" style="max-width:96px;text-align:center;font-size:22px"></div>
-    <div class="sub" style="margin-bottom:14px">Подойдёт любой эмодзи — вставьте с клавиатуры телефона или скопируйте.</div>
+    <div class="fg"><label>Иконка</label>${wwIconPicker("nc-icon","📌")}</div>
+    <div class="sub" style="margin-bottom:14px">Нажмите на значок, чтобы выбрать другой.</div>
     <button class="btn btn-primary" style="width:100%" onclick="saveNewCategory()">Добавить категорию</button>`);
   window._ncType = "expense";
   wwFocus("nc-name");
@@ -3952,14 +3914,14 @@ function ncSetType(t, btn) {
   document.querySelectorAll("#nc-seg button").forEach((b) => b.classList.remove("active", "exp", "inc"));
   btn.classList.add("active", t === "expense" ? "exp" : "inc");
   const ic = document.getElementById("nc-icon");
-  if (ic && (ic.value === "📌" || ic.value === "💵")) ic.value = t === "income" ? "💵" : "📌";
+  if (ic && (ic.value === "📌" || ic.value === "💵")) wwChooseIcon(ic, t === "income" ? "💵" : "📌");
 }
 function saveNewCategory() {
   const name = (document.getElementById("nc-name").value || "").trim();
   if (!name) { toast("Введите название категории"); return; }
   const icon = (document.getElementById("nc-icon").value || "").trim() || "📌";
   S.categories.push({ id: uid(), name, type: window._ncType || "expense", icon });
-  save(); closeModal(); renderSettings(); toast("Категория добавлена");
+  save(); closeModal(); renderSettings(); renderCoins(); toast("Категория добавлена");
 }
 function exportJson() {
   const blob = new Blob([JSON.stringify({ ...S, backupVersion: 1 }, null, 2)], { type: "application/json" });
@@ -4235,7 +4197,7 @@ async function ww36RealtimeInit() {
         try {
           const merged = ww45Merge(S, row.data, ww45BaseLoad());
           const hLocal = ww45StateHash(S), hMerged = ww45StateHash(merged), hRemote = ww45StateHash(row.data);
-          if (hMerged !== hLocal) { ww45Apply(merged); toast("🔄 Обновлено с другого устройства"); }
+          if (hMerged !== hLocal) { ww45Apply(merged); toast("Обновлено с другого устройства"); }
           try { if (row.updated_at) localStorage.setItem(WW2K.lastRemote, row.updated_at); } catch (e) {}
           if (hMerged === hRemote) ww45BaseSave(S);
           /* У нас есть то, чего нет на сервере, — досылаем обычным проходом
@@ -4251,7 +4213,7 @@ async function ww36RealtimeInit() {
 }
 function sbStatus(msg) {
   const el = document.getElementById("sb-status"); if (!el) return;
-  const live = !msg && ww36RealtimeStatus() === "live" ? " · 🟢 живая синхронизация" : "";
+  const live = !msg && ww36RealtimeStatus() === "live" ? " · живая синхронизация" : "";
   el.textContent = (msg || (S.settings.sbUrl && S.settings.sbKey ? "Настроено. Последняя синхронизация: " + (S.settings.lastSync ? new Date(S.settings.lastSync).toLocaleString("ru-RU") : "Ещё не было") : "Не настроено. Схема таблицы — в supabase_schema.sql")) + live;
 }
 /* v4.44: здесь была первая версия syncNow — она ходила в общую таблицу
@@ -4891,7 +4853,7 @@ function ww317Suggest() {
     _ww317.push(t);
     if (_ww317.length >= 3) break;
   }
-  box.innerHTML = _ww317.length ? '<div class="sub" style="margin:4px 0 2px">Похожие операции — нажмите, чтобы подставить:</div>' + _ww317.map((t, i) => { const c = cat(t.categoryId); return `<button type="button" class="chip" style="margin:2px 4px 2px 0" onclick="ww317Apply(${i})">${c ? c.icon + " " : ""}${esc(t.note.length > 18 ? t.note.slice(0, 17) + "…" : t.note)} · ${money(t.amount)}</button>`; }).join("") : "";
+  box.innerHTML = _ww317.length ? '<div class="sub" style="margin:4px 0 2px">Похожие операции — нажмите, чтобы подставить:</div>' + _ww317.map((t, i) => { const c = cat(t.categoryId); return `<button type="button" class="chip" style="margin:2px 4px 2px 0" onclick="ww317Apply(${i})">${c ? ww28Icon(c.icon,c.name) + " " : ""}${esc(t.note.length > 18 ? t.note.slice(0, 17) + "…" : t.note)} · ${money(t.amount)}</button>`; }).join("") : "";
 }
 function ww317Apply(i) {
   const t = _ww317[i]; if (!t) return;
@@ -5098,7 +5060,7 @@ async function ww412ConfirmSimilar(list, cand) {
       '<div class="ramt' + (t.type === "income" ? " pos" : "") + '">' + moneySign(t.amount, t.type) + '</div></div>';
   }).join("");
   return await wwConfirm(
-    '<div class="sub" style="margin-bottom:8px">Такая операция уже есть: ' + esc(c.icon + " " + c.name) + " · " + money(cand.amount) +
+    '<div class="sub" style="margin-bottom:8px">Такая операция уже есть: ' + ww28Icon(c.icon,c.name) + " " + esc(c.name) + " · " + money(cand.amount) +
     '. Если это отдельная трата — сохраняйте, ничего страшного.</div>' + rows,
     { title: list.length > 1 ? "Похожие операции уже есть" : "Похожая операция уже есть", okText: "Всё равно сохранить", cancelText: "Не сохранять", html: true }
   );
@@ -5210,7 +5172,7 @@ function openCreditModal(id) {
         <div class="fg"><label>Дата окончания</label><input id="cr-end" type="date" value="${c?.end || ""}"></div>
       </div>
     </details>
-    <div class="fg"><label>Кому (для бейджа в календаре и платежах)</label><select id="cr-who">${[["", "— не указано"], ["me", "👤 Я"], ["wife", "👩 Жена"], ["both", "👥 Общее"]].map(([k, l]) => `<option value="${k}"${(c?.who || "") === k ? " selected" : ""}>${l}</option>`).join("")}</select></div>
+    <div class="fg"><label>Кому (для бейджа в календаре и платежах)</label><select id="cr-who">${[["", "— не указано"], ["me", "Я"], ["wife", "Жена"], ["both", "Общее"]].map(([k, l]) => `<option value="${k}"${(c?.who || "") === k ? " selected" : ""}>${l}</option>`).join("")}</select></div>
     <div style="display:flex;gap:8px">
       <button class="btn btn-primary" style="flex:1" onclick="saveCredit('${c?.id || ""}')">Сохранить</button>
       ${c ? `<button class="btn btn-danger" onclick="delCredit('${c.id}')">Удалить</button>` : ""}
@@ -5263,9 +5225,9 @@ function renderCoins() {
   const ym = (typeof ww316Ym === "function") ? ww316Ym() : todayStr().slice(0, 7);
   const accs = S.accounts.filter((a) => (typeof accVisibleFor === "function") ? accVisibleFor(a, ym) : !a.archived);
   const accBal = (id) => (typeof accBalanceAsOf === "function") ? accBalanceAsOf(id, asOf) : accBalance(id);
-  accEl.innerHTML = accs.map((a) => `<div class="coin acc" data-acc="${a.id}" onpointerdown="coinDown(event,'${a.id}')"><div class="disc">${esc(a.name.slice(0, 1).toUpperCase())}</div><div class="cname">${esc(a.name)}</div><div class="camt">${money(accBal(a.id))}</div></div>`).join("");
+  accEl.innerHTML = accs.map((a) => `<div class="coin acc" data-acc="${a.id}" onpointerdown="coinDown(event,'${a.id}')"><div class="disc">${ww28AccIcon(a)}</div><div class="cname">${esc(a.name)}</div><div class="camt">${money(accBal(a.id))}</div></div>`).join("");
   const cats = S.categories.filter((c) => c.type === "expense");
-  catEl.innerHTML = cats.map((c) => `<div class="coin cat" data-cat="${c.id}" onclick="ww26Tap('cat','${c.id}')"><div class="disc">${c.icon}</div><div class="cname">${esc(c.name)}</div></div>`).join("");
+  catEl.innerHTML = cats.map((c) => `<div class="coin cat" data-cat="${c.id}" onclick="ww26Tap('cat','${c.id}')"><div class="disc">${ww28Icon(c.icon,c.name)}</div><div class="cname">${esc(c.name)}</div></div>`).join("");
 }
 let _dragAcc = null, _dragEl = null, _dragStartX = 0, _dragStartY = 0, _dragActive = false;
 function coinDown(e, accId) {
@@ -5362,7 +5324,7 @@ function openBudgetModal(id) {
   const used = new Set(S.budgets.filter((x) => x !== b).map((x) => x.categoryId));
   const cats = S.categories.filter((c) => c.type === "expense" && (!used.has(c.id) || (b && c.id === b.categoryId)));
   showModal(`<div class="mhead"><h3>${b ? "Изменить лимит" : "Новый лимит"}</h3><button class="x" onclick="closeModal()">✕</button></div>
-    <div class="fg"><label>Категория</label><select id="bg-cat">${cats.map((c) => `<option value="${c.id}"${b && b.categoryId === c.id ? " selected" : ""}>${c.icon} ${esc(c.name)}</option>`).join("")}</select></div>
+    <div class="fg"><label>Категория</label><select id="bg-cat">${cats.map((c) => `<option value="${c.id}"${b && b.categoryId === c.id ? " selected" : ""}> ${esc(c.name)}</option>`).join("")}</select></div>
     <div class="fg"><label>Лимит на месяц, ₽</label><input id="bg-limit" type="number" inputmode="decimal" value="${b?.limit ?? ""}"></div>
     <div class="fg"><label>Режим</label><select id="bg-mode"><option value="fixed"${b?.mode !== "carryover" ? " selected" : ""}>Фиксированный лимит</option><option value="carryover"${b?.mode === "carryover" ? " selected" : ""}>С переносом остатка</option></select></div>
     <div class="sub" style="margin-bottom:10px">Перенос: неизрасходованный остаток прошлого месяца добавляется к лимиту, перерасход — вычитается.</div>
@@ -5384,8 +5346,8 @@ function goalRow(g, now) {
   const pct = g.target ? Math.min(1, g.saved / g.target) : 0;
   const left = Math.max(0, g.target - g.saved);
   return `<div class="row" data-sid="${g.id}" style="cursor:pointer" onclick="openGoalModal('${g.id}')">
-    <div class="ic">${g.icon || "🎯"}</div>
-    <div class="rmain"><div class="rt">${esc(g.name)}</div><div class="rs">${money(g.saved)} из ${money(g.target)}${left <= 0 ? " · достигнута 🎉" : ""}</div><div class="progress" style="margin-top:4px"><i style="width:${pct * 100}%"></i></div></div>
+    <div class="ic">${ww28Icon(g.icon || "🎯",g.name)}</div>
+    <div class="rmain"><div class="rt">${esc(g.name)}</div><div class="rs">${money(g.saved)} из ${money(g.target)}${left <= 0 ? " · достигнута " : ""}</div><div class="progress" style="margin-top:4px"><i style="width:${pct * 100}%"></i></div></div>
     <div class="ramt">${Math.round(pct * 100)}%</div>
     <button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();addToGoal('${g.id}')" title="Пополнить">＋</button>
   </div>`;
@@ -5407,14 +5369,14 @@ function renderGoals() {
     const pct = g.target ? Math.min(1, g.saved / g.target) : 0;
     const left = Math.max(0, g.target - g.saved);
     let fc = "";
-    if (left <= 0) fc = "Цель достигнута 🎉";
+    if (left <= 0) fc = "Цель достигнута ";
     else if (g.deadline) {
       const d = new Date(g.deadline);
       const months = Math.max(1, Math.round((d - now) / (1000 * 60 * 60 * 24 * 30.4)));
       fc = `нужно ${money(Math.ceil(left / months))}/мес до ${fmtDay(g.deadline)}`;
     }
     return `<div class="card goal-card" data-sid="${g.id}">
-      <div class="goal-head"><div class="gic">${g.icon || "🎯"}</div><div><div class="gname">${esc(g.name)}</div><div class="sub">${money(g.saved)} из ${money(g.target)}</div></div><div class="goal-pct">${Math.round(pct * 100)}%</div></div>
+      <div class="goal-head"><div class="gic">${ww28Icon(g.icon || "🎯",g.name)}</div><div><div class="gname">${esc(g.name)}</div><div class="sub">${money(g.saved)} из ${money(g.target)}</div></div><div class="goal-pct">${Math.round(pct * 100)}%</div></div>
       <div class="progress"><i style="width:${pct * 100}%"></i></div>
       <div class="goal-nums"><span class="sub">${left > 0 ? "осталось " + money(left) : "выполнено"}</span><span class="sub">${fc}</span></div>
       <div style="display:flex;gap:8px"><button class="btn btn-primary btn-sm" style="flex:1" onclick="addToGoal('${g.id}')">Пополнить</button><button class="btn btn-ghost btn-sm" onclick="openGoalModal('${g.id}')">Изменить</button></div>
@@ -5440,7 +5402,7 @@ function openGoalModal(id) {
   if (isObserver()) return;
   const g = id ? S.goals.find((x) => x.id === id) : null;
   showModal(`<div class="mhead"><h3>${g ? "Изменить цель" : "Новая цель"}</h3><button class="x" onclick="closeModal()">✕</button></div>
-    <div class="fg-row"><div class="fg" style="max-width:90px"><label>Иконка</label><input id="gl-icon" value="${esc(g?.icon || "🎯")}"></div>
+    <div class="fg-row"><div class="fg" style="max-width:90px"><label>Иконка</label>${wwIconPicker("gl-icon",g?.icon || "🎯",g?.name)}</div>
       <div class="fg"><label>Название</label><input id="gl-name" value="${esc(g?.name || "")}" placeholder="Например: Отпуск"></div></div>
     <div class="fg-row">
       <div class="fg"><label>Цель, ₽</label><input id="gl-target" type="number" inputmode="decimal" value="${g?.target ?? ""}"></div>
@@ -5584,8 +5546,8 @@ function renderPlanStats() {
     <div class="card stat"><div class="lbl">Прогноз остатка</div><div class="val ${projected < 0 ? "neg" : "pos"}">${money(projected)}</div><div class="hint">на конец месяца${!isCur ? ", по плану" : ""}</div></div>`;
 }
 let _dragTaskId = null;
-const WHO_LABEL = { me: "👤 Я", wife: "👩 Жена", both: "👥 Вместе" };
-const WHO_ICON = { me: "👤", wife: "👩", both: "👥" };
+const WHO_LABEL = { me: "Я", wife: "Жена", both: "Вместе" };
+const WHO_ICON = { me: WW28_ICONS.user, wife: WW28_ICONS.userround, both: WW28_ICONS.users };
 const PRIO_META = { high: ["Высокий", "var(--red)"], mid: ["Средний", "var(--amber)"], low: ["Низкий", "var(--green)"] };
 const PRIO_RANK = { high: 0, mid: 1, low: 2 };
 const dayOff = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return ymdLocal(d); };
@@ -5637,7 +5599,7 @@ function renderTaskSummary() {
 function renderPlanner() {
   const vb = document.getElementById("view-btn-planner"); if (vb) vb.innerHTML = viewBtnHtml("planner");
   renderTaskSummary();
-  document.getElementById("task-who").innerHTML = [["all", "Все"], ["me", "👤 Я"], ["wife", "👩 Жена"], ["both", "👥 Вместе"]].map(([k, l]) => `<button class="chip${taskWho === k ? " active" : ""}" onclick="setTaskWho('${k}')">${l}</button>`).join("");
+  document.getElementById("task-who").innerHTML = [["all", "Все"], ["me", "Я"], ["wife", "Жена"], ["both", "Вместе"]].map(([k, l]) => `<button class="chip${taskWho === k ? " active" : ""}" onclick="setTaskWho('${k}')">${l}</button>`).join("");
   const mode = viewMode("planner");
   document.getElementById("kanban").style.display = mode === "list" ? "none" : "flex";
   document.getElementById("planner-list").style.display = mode === "list" ? "block" : "none";
@@ -5696,7 +5658,7 @@ function openTaskModal(id, col) {
   showModal(`<div class="mhead"><h3>${t ? "Задача" : "Новая задача"}</h3><button class="x" onclick="closeModal()">✕</button></div>
     <div class="fg"><label>Что нужно сделать</label><input id="tk-text" value="${esc(t ? t.text : "")}" placeholder="напр.: Оплатить коммуналку"></div>
     <div class="fg-row">
-      <div class="fg"><label>Кто</label><select id="tk-who">${[["me", "👤 Я"], ["wife", "👩 Жена"], ["both", "👥 Вместе"]].map(([k, l]) => `<option value="${k}"${(t ? t.who : "me") === k ? " selected" : ""}>${l}</option>`).join("")}</select></div>
+      <div class="fg"><label>Кто</label><select id="tk-who">${[["me", "Я"], ["wife", "Жена"], ["both", "Вместе"]].map(([k, l]) => `<option value="${k}"${(t ? t.who : "me") === k ? " selected" : ""}>${l}</option>`).join("")}</select></div>
       <div class="fg"><label>Дата</label><input type="date" id="tk-date" value="${preDate}"></div>
     </div>
     <div class="fg"><label>Приоритет</label><div class="seg" id="tk-prio">${[["high", "Высокий"], ["mid", "Средний"], ["low", "Низкий"]].map(([k, l]) => `<button class="${(t ? t.prio : "mid") === k ? "active" : ""}" data-p="${k}" onclick="segPick(this)">${l}</button>`).join("")}</div></div>
@@ -6282,7 +6244,7 @@ ww2Migrate();
 
 /* ---------- разметка: экран блокировки + офлайн-бейдж ---------- */
 document.body.insertAdjacentHTML("beforeend", `
-<div id="ww-lock"><div class="ww-lock-card"><div style="font-size:34px"><svg class="wwi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="9.5" rx="2"/><path d="M8 10.5V7.8a4 4 0 0 1 8 0v2.7"/></svg></div><h3 style="margin:8px 0 2px">WiseWallet</h3><div class="sub" style="margin-bottom:12px">Введите PIN-код</div><button class="btn btn-primary" id="ww-lock-face" style="width:100%;margin-bottom:10px;display:none" onclick="ww36TryFaceId()">🆔 Face ID / Touch ID</button><input id="ww-lock-in" type="password" inputmode="numeric" maxlength="8" autocomplete="off" onkeydown="if(event.key==='Enter')ww2TryUnlock()"><button class="btn btn-primary" style="width:100%;margin-top:10px" onclick="ww2TryUnlock()">Открыть</button><div class="sub" id="ww-lock-msg" style="margin-top:8px;color:var(--red)"></div><div class="sub" style="margin-top:12px"><a href="#" onclick="ww2ForgotPin();return false" style="color:inherit;text-decoration:underline">Забыли PIN? Сбросить</a></div></div></div>
+<div id="ww-lock"><div class="ww-lock-card"><div style="font-size:34px"><svg class="wwi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="9.5" rx="2"/><path d="M8 10.5V7.8a4 4 0 0 1 8 0v2.7"/></svg></div><h3 style="margin:8px 0 2px">WiseWallet</h3><div class="sub" style="margin-bottom:12px">Введите PIN-код</div><button class="btn btn-primary" id="ww-lock-face" style="width:100%;margin-bottom:10px;display:none" onclick="ww36TryFaceId()">${WW28_ICONS.scanface} Face ID / Touch ID</button><input id="ww-lock-in" type="password" inputmode="numeric" maxlength="8" autocomplete="off" onkeydown="if(event.key==='Enter')ww2TryUnlock()"><button class="btn btn-primary" style="width:100%;margin-top:10px" onclick="ww2TryUnlock()">Открыть</button><div class="sub" id="ww-lock-msg" style="margin-top:8px;color:var(--red)"></div><div class="sub" style="margin-top:12px"><a href="#" onclick="ww2ForgotPin();return false" style="color:inherit;text-decoration:underline">Забыли PIN? Сбросить</a></div></div></div>
 <div id="ww-net"><svg class="wwi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2.5L5.5 13H11l-1 8.5L18.5 11H13z"/></svg> Офлайн — данные сохраняются локально</div>`);
 
 /* ===================== 2. PIN-код ===================== */
@@ -6799,7 +6761,7 @@ function ww30Data(ymArg, index) {
   return { exp, cr };
 }
 function ww30Row(d) {
-  const ico = typeof ww28Icon === "function" ? ww28Icon(d.icon, d.name) : esc(d.icon || "📌");
+  const ico = ww28Icon(d.icon, d.name);
   const partial = !d.paid && d.posted > 0;
   const cls = d.paid ? " paid" : partial ? " partial" : d.overdue ? " overdue" : "";
   const parts = [fmtDay(d.date)];
@@ -6808,7 +6770,7 @@ function ww30Row(d) {
   if (!d.paid && d.posted > 0) parts.push(`оплачено ${money(d.posted)} из ${money(d.full)}`);
   let skip;
   if (d.paid) skip = '<span class="ww30-spc"></span>';
-  else if (partial) skip = `<button class="btn btn-ghost btn-sm" onclick="ww32Reset('${d.kind}','${d.id}')" title="Сбросить оплату">↺</button>`;
+  else if (partial) skip = `<button class="btn btn-ghost btn-sm" onclick="ww32Reset('${d.kind}','${d.id}')" title="Сбросить оплату">${WW28_ICONS.history}</button>`;
   else skip = `<button class="btn btn-ghost btn-sm" onclick="${d.kind === "recur" ? `skipRecur('${d.id}')` : `ww30SkipCr('${d.id}')`}" title="Пропустить в этом месяце">✕</button>`;
   const amtColor = d.paid ? "green" : partial ? "amber" : "red";
   return `<div class="row${cls}" draggable="true" data-ww34="${d.kind}" data-id="${d.id}" ondragstart="ww34DragStart(event,'${d.kind}','${d.id}')" ondragover="ww34DragOver(event,'${d.kind}')" ondrop="event.preventDefault()" ondragend="ww34DragEnd()" ontouchstart="ww35TouchStart(event,'${d.kind}','${d.id}')"><div class="ic">${ico}</div><div class="rmain"><div class="rt">${esc(d.name)}</div><div class="rs">${parts.join(" · ")}</div></div><div class="ramt" style="color:var(--${amtColor})">−${money(d.amount)}</div><button class="ww30-sw${d.paid ? " on" : ""}" role="switch" aria-checked="${d.paid}" onclick="ww30Toggle('${d.kind}','${d.id}')" title="${d.paid ? "Вернуть в «К оплате»" : partial ? "Доплатить остаток" : "Отметить оплаченным"}"><span class="knob"></span><span class="swlbl">${d.paid ? "Оплачено" : "Оплатить"}</span></button>${skip}</div>`;
@@ -7179,12 +7141,12 @@ function renderSchedule(id) {
     const balAfter = Math.max(0, (+c.balance || 0) - once);
     const newPay = ww36AnnuityPayment(balAfter, mr, n);
     plan = creditSchedule(c, 0, once, newPay);
-    newPaymentNote = `<div class="reminder-row" style="margin:10px 0"><div class="ic">🔧</div><div class="rmain"><div class="rt">Новый платёж: ${money(newPay)}/мес</div><div class="rs">вместо ${money(c.payment)}/мес, срок остаётся прежним</div></div></div>`;
+    newPaymentNote = `<div class="reminder-row" style="margin:10px 0"><div class="ic">${WW28_ICONS.tool}</div><div class="rmain"><div class="rt">Новый платёж: ${money(newPay)}/мес</div><div class="rs">вместо ${money(c.payment)}/мес, срок остаётся прежним</div></div></div>`;
   } else {
     plan = (once || extra) ? creditSchedule(c, extra, once) : base;
   }
   const out = document.getElementById("cs-out");
-  if (plan.never) { out.innerHTML = '<div class="empty">⚠️ При таком платеже долг не гасится — платёж меньше начисляемых процентов. Увеличьте платёж.</div>'; return; }
+  if (plan.never) { out.innerHTML = '<div class="empty">' + WW28_ICONS.trianglealert + ' При таком платеже долг не гасится — платёж меньше начисляемых процентов. Увеличьте платёж.</div>'; return; }
   const last = plan.rows[plan.rows.length - 1];
   const payoff = last ? last.d.toLocaleDateString("ru-RU", { month: "long", year: "numeric" }) : "—";
   let cmp = "";
@@ -7316,7 +7278,7 @@ function drawFlow() {
   });
   const firstNeg = s.find((p) => p.v < 0);
   const note = document.getElementById("flow-note");
-  if (note) note.textContent = firstNeg ? "⚠️ Прогноз уходит в минус (" + firstNeg.label + ".) — плановые расходы выше доходов." : "✓ Прогноз положительный на всём горизонте.";
+  if (note) note.textContent = firstNeg ? "Прогноз уходит в минус (" + firstNeg.label + ".) — плановые расходы выше доходов." : "✓ Прогноз положительный на всём горизонте.";
 }
 const _renderAnalytics2 = renderAnalytics;
 renderAnalytics = function () { _renderAnalytics2(); drawFlow(); };
@@ -7328,7 +7290,7 @@ function monthTxAll(ym) { return _monthTxRaw(ym); }
 function ensureTransferBtn() {
   if (document.getElementById("ww-tr-btn")) return;
   const vb = document.getElementById("view-btn-ops");
-  if (vb) vb.insertAdjacentHTML("beforebegin", `<button class="btn btn-ghost" id="ww-tr-btn" onclick="openTransferModal()">⇄ Перевод</button>`);
+  if (vb) vb.insertAdjacentHTML("beforebegin", `<button class="btn btn-ghost" id="ww-tr-btn" onclick="openTransferModal()">${WW28_ICONS.transfer} Перевод</button>`);
 }
 function wwTransferPair(group) {
   if (!group) return null;
@@ -7343,7 +7305,7 @@ function openTransferModal(group, copy = false) {
   const accs = S.accounts.filter(a => !a.archived || (pair && !copy &&
     [pair.out.accountId, pair.inc.accountId].includes(a.id)));
   if (accs.length < 2) { toast("Нужно минимум два счёта"); return; }
-  showModal(`<div class="mhead"><h3>⇄ ${pair && !copy ? "Изменить перевод" : "Перевод между счетами"}</h3><button class="x" onclick="closeModal()">✕</button></div>
+  showModal(`<div class="mhead"><h3>${WW28_ICONS.transfer} ${pair && !copy ? "Изменить перевод" : "Перевод между счетами"}</h3><button class="x" onclick="closeModal()">✕</button></div>
     <div class="fg-row">
       <div class="fg"><label>Со счёта</label><select id="tr-from">${accs.map((a) => `<option value="${a.id}">${esc(a.name)} · ${money(accBalance(a.id))}</option>`).join("")}</select></div>
       <div class="fg"><label>На счёт</label><select id="tr-to">${accs.map((a, i) => `<option value="${a.id}"${i === 1 ? " selected" : ""}>${esc(a.name)}</option>`).join("")}</select></div>
@@ -7394,7 +7356,7 @@ function renderOps() {
   const ym = mEl.value, type = document.getElementById("ops-type").value,
     cid = document.getElementById("ops-cat").value, q = document.getElementById("ops-q").value.toLowerCase();
   const catSel = document.getElementById("ops-cat");
-  if (catSel.options.length <= 1) catSel.innerHTML = '<option value="">Все категории</option>' + S.categories.map((c) => `<option value="${c.id}">${c.icon} ${esc(c.name)}</option>`).join("");
+  if (catSel.options.length <= 1) catSel.innerHTML = '<option value="">Все категории</option>' + S.categories.map((c) => `<option value="${c.id}"> ${esc(c.name)}</option>`).join("");
   let tx = monthTxAll(ym);
   if (type) tx = tx.filter((t) => t.type === type);
   if (cid) tx = tx.filter((t) => t.categoryId === cid);
@@ -7468,11 +7430,11 @@ function renderV2Settings() {
       <div class="sub" style="margin:14px 0 8px;border-top:1px solid var(--border);padding-top:12px">Face ID / Touch ID — быстрая разблокировка вместо PIN (на iPhone/Mac с биометрией). Данные для разблокировки хранятся только на этом устройстве, это не замена входа в аккаунт Supabase.</div>
       <div id="ww-face-ui"></div>
     </div>
-    <div class="card" id="ww-auth-card"><h2>👤 Аккаунт Supabase</h2>
+    <div class="card" id="ww-auth-card"><h2>${WW28_ICONS.user} Аккаунт Supabase</h2>
       <div class="sub" style="margin:2px 0 12px">Вход по email защищает данные: доступ только у вас (RLS). Нужна схема v2 из supabase_schema.sql и включённый Email-провайдер. Без входа работает старый режим с ключом синхронизации.</div>
       <div id="ww-auth-ui"></div>
     </div>
-    <div class="card" id="ww-backup-card"><h2>🗄️ Резервные копии</h2>
+    <div class="card" id="ww-backup-card"><h2>${WW28_ICONS.archive} Резервные копии</h2>
       <div class="sub" style="margin:2px 0 10px"><b>На этом устройстве:</b> снимок раз в 6 часов, хранятся последние 5. Пропадут, если очистить данные браузера или сменить устройство.</div>
       <div id="ww-snap-list"></div>
       <button class="btn btn-ghost btn-sm" style="margin-top:10px" onclick="toast(ww2Snapshot(true) ? 'Копия создана' : 'Не удалось создать копию')">+ Создать копию сейчас</button>
@@ -7483,10 +7445,10 @@ function renderV2Settings() {
       </div>
       <div id="ww-export-nudge"></div>
     </div>
-    <div class="card" id="ww-app-card"><h2>📲 Приложение</h2>
+    <div class="card" id="ww-app-card"><h2>${WW28_ICONS.phone} Приложение</h2>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <button class="btn btn-ghost btn-sm" onclick="ww2Install()">📲 Установить приложение</button>
-        <button class="btn btn-ghost btn-sm" onclick="ww2EnableNotif()">🔔 Уведомления о платежах</button>
+        <button class="btn btn-ghost btn-sm" onclick="ww2Install()">${WW28_ICONS.phone} Установить приложение</button>
+        <button class="btn btn-ghost btn-sm" onclick="ww2EnableNotif()">${WW28_ICONS.bell} Уведомления о платежах</button>
       </div>
       <div class="sub" id="ww-app-status" style="margin-top:8px"></div>
     </div>`);
@@ -7524,7 +7486,7 @@ function fillV2Settings() {
   if (sl) {
     const snaps = ww2Snapshots();
     sl.innerHTML = snaps.length
-      ? [...snaps].reverse().map((s) => `<div class="row"><div class="ic">💾</div><div class="rmain"><div class="rt">${new Date(s.t).toLocaleString("ru-RU")}</div><div class="rs">${(s.data.length / 1024).toFixed(1)} КБ</div></div><button class="btn btn-ghost btn-sm" onclick="ww2Restore(${s.t})">Восстановить</button></div>`).join("")
+      ? [...snaps].reverse().map((s) => `<div class="row"><div class="ic">${WW28_ICONS.save}</div><div class="rmain"><div class="rt">${new Date(s.t).toLocaleString("ru-RU")}</div><div class="rs">${(s.data.length / 1024).toFixed(1)} КБ</div></div><button class="btn btn-ghost btn-sm" onclick="ww2Restore(${s.t})">Восстановить</button></div>`).join("")
       : '<div class="sub">Пока нет копий</div>';
   }
   const st = document.getElementById("ww-app-status");
@@ -7606,13 +7568,13 @@ function renderPasswords() {
   document.getElementById("pass-cats").innerHTML = [`<button class="chip${passCat === "all" ? " active" : ""}" onclick="setPassCat('all')">Все</button>`].concat(cats.map((c) => `<button class="chip${passCat === c ? " active" : ""}" data-c="${esc(c)}" onclick="setPassCat(this.dataset.c)">${esc(c)}</button>`)).join("");
   const list = S.passwords.filter((p) => (passCat === "all" || p.category === passCat) && (!q || (p.title + " " + p.login + " " + (p.url || "") + " " + (p.category || "") + " " + (p.note || "")).toLowerCase().includes(q)));
   const el = document.getElementById("pass-list");
-  if (!list.length) { el.className = "card"; el.innerHTML = '<div class="empty"><div class="big">🔐</div>Добавьте первую запись кнопкой «＋ Пароль».<div class="sub" style="margin-top:6px">Совет: включите PIN-код в настройках, чтобы защитить данные на этом устройстве.</div></div>'; return; }
+  if (!list.length) { el.className = "card"; el.innerHTML = '<div class="empty"><div class="big">' + WW28_ICONS.lock + '</div>Добавьте первую запись кнопкой «＋ Пароль».<div class="sub" style="margin-top:6px">Совет: включите PIN-код в настройках, чтобы защитить данные на этом устройстве.</div></div>'; return; }
   el.className = "card";
   el.innerHTML = list.map((p) => `<div class="row pass-row" data-sid="${p.id}">
-    <div class="ic">🔑</div>
+    <div class="ic">${WW28_ICONS.key}</div>
     <div class="rmain">
       <div class="rt">${p.url ? `<a href="${esc(fixUrl(p.url))}" target="_blank" rel="noopener">${esc(p.title)}</a>` : esc(p.title)}</div>
-      <div class="rs">${p.category ? `<span class="tag">${esc(p.category)}</span>` : ""}<span>${esc(p.login || "—")}</span><button class="pw-mini" onclick="ww21Copy('${p.id}','login')" title="Скопировать логин">📋</button><span>·</span><span class="pass-val" id="pw-${p.id}" data-shown="0">••••••••</span><button class="pw-mini" onclick="ww21Toggle('${p.id}', this)" title="Показать/скрыть">👁</button><button class="pw-mini" onclick="ww21Copy('${p.id}','password')" title="Скопировать пароль">📋</button></div>
+      <div class="rs">${p.category ? `<span class="tag">${esc(p.category)}</span>` : ""}<span>${esc(p.login || "—")}</span><button class="pw-mini" onclick="ww21Copy('${p.id}','login')" title="Скопировать логин">${WW28_ICONS.clipboard}</button><span>·</span><span class="pass-val" id="pw-${p.id}" data-shown="0">••••••••</span><button class="pw-mini" onclick="ww21Toggle('${p.id}', this)" title="Показать/скрыть">${WW28_ICONS.eye}</button><button class="pw-mini" onclick="ww21Copy('${p.id}','password')" title="Скопировать пароль">${WW28_ICONS.clipboard}</button></div>
       ${p.note ? `<div class="rs">${esc(p.note)}</div>` : ""}
     </div>
     <button class="btn btn-ghost btn-sm" onclick="openPassModal('${p.id}')" title="Редактировать">${WWI.pencil}</button>
@@ -7623,8 +7585,8 @@ function ww21Toggle(id, btn) {
   const shown = el.dataset.shown === "1";
   el.textContent = shown ? "••••••••" : (p.password || "—");
   el.dataset.shown = shown ? "0" : "1";
-  if (btn) btn.textContent = shown ? "👁" : "🙈";
-  if (!shown) setTimeout(() => { if (el.dataset.shown === "1") { el.textContent = "••••••••"; el.dataset.shown = "0"; if (btn) btn.textContent = "👁"; } }, 15000);
+  if (btn) btn.innerHTML = shown ? WW28_ICONS.eye : WW28_ICONS.eyeoff;
+  if (!shown) setTimeout(() => { if (el.dataset.shown === "1") { el.innerHTML = "••••••••"; el.dataset.shown = "0"; if (btn) btn.innerHTML = WW28_ICONS.eye; } }, 15000);
 }
 function ww21CopyFallback(v) { const t = document.createElement("textarea"); t.value = v; t.style.position = "fixed"; t.style.opacity = "0"; document.body.appendChild(t); t.select(); try { document.execCommand("copy"); } catch (e) {} t.remove(); }
 function ww21Copy(id, field) {
@@ -7648,7 +7610,7 @@ function openPassModal(id) {
     <div class="fg"><label>Сервис / описание</label><input id="pw-title" value="${esc(p ? p.title : "")}" placeholder="напр.: Supabase"></div>
     <div class="fg"><label>Категория</label><input id="pw-cat" list="pw-cat-list" value="${esc(p ? p.category || "" : "")}" placeholder="напр.: Финансы"><datalist id="pw-cat-list">${cats.map((c) => `<option value="${esc(c)}">`).join("")}</datalist></div>
     <div class="fg"><label>Логин / email</label><input id="pw-login" autocomplete="off" value="${esc(p ? p.login || "" : "")}" placeholder="you@example.com"></div>
-    <div class="fg"><label>Пароль</label><div style="display:flex;gap:8px"><input id="pw-pass" type="password" autocomplete="new-password" value="${esc(p ? p.password || "" : "")}" placeholder="пароль" style="flex:1"><button class="btn btn-ghost" type="button" onclick="const i=document.getElementById('pw-pass');i.type=i.type==='password'?'text':'password';this.textContent=i.type==='password'?'👁':'🙈'">👁</button><button class="btn btn-ghost" type="button" onclick="ww21Gen()" title="Сгенерировать надёжный пароль">🎲</button></div></div>
+    <div class="fg"><label>Пароль</label><div style="display:flex;gap:8px"><input id="pw-pass" type="password" autocomplete="new-password" value="${esc(p ? p.password || "" : "")}" placeholder="пароль" style="flex:1"><button class="btn btn-ghost" type="button" onclick="const i=document.getElementById('pw-pass');i.type=i.type==='password'?'text':'password';this.innerHTML=i.type==='password'?WWI.eye:WW28_ICONS.eyeoff">${WW28_ICONS.eye}</button><button class="btn btn-ghost" type="button" onclick="ww21Gen()" title="Сгенерировать надёжный пароль">${WW28_ICONS.dices}</button></div></div>
     <div class="fg"><label>Ссылка на сервис (URL)</label><input id="pw-url" type="url" inputmode="url" value="${esc(p ? p.url || "" : "")}" placeholder="https://..."></div>
     <div class="fg"><label>Заметка</label><input id="pw-note" value="${esc(p ? p.note || "" : "")}" placeholder="необязательно"></div>
     <div style="display:flex;gap:10px"><button class="btn btn-primary" style="flex:1" onclick="savePass('${id || ""}')">Сохранить</button>${p ? `<button class="btn btn-danger" onclick="delPass('${p.id}')">Удалить</button>` : ""}</div>`);
@@ -7820,12 +7782,12 @@ function ww22Badge() {
   const prof = ww22Profile();
   if (prof === "main" || document.getElementById("ww22-badge")) return;
   const logo = document.querySelector(".rail .logo");
-  if (logo) logo.insertAdjacentHTML("afterend", `<div id="ww22-badge" class="${prof}">${WW22_PROFILES[prof].icon} ${prof === "demo" ? "Моя · Демо-режим" : "Учётная запись: " + WW22_PROFILES[prof].name}</div>`);
+  if (logo) logo.insertAdjacentHTML("afterend", `<div id="ww22-badge" class="${prof}">${prof === "demo" ? WW28_ICONS.film : ww28Icon(WW22_PROFILES[prof].icon)} ${prof === "demo" ? "Моя · Демо-режим" : "Учётная запись: " + WW22_PROFILES[prof].name}</div>`);
 }
 function ww22Cards() {
   const grid = document.querySelector("#page-settings .grid.grid-2");
   if (!grid || document.getElementById("ww22-prof-card")) return;
-  grid.insertAdjacentHTML("afterbegin", `<div class="card" id="ww22-prof-card"><h2>👥 Учётные записи</h2>
+  grid.insertAdjacentHTML("afterbegin", `<div class="card" id="ww22-prof-card"><h2>${WW28_ICONS.users} Учётные записи</h2>
     <div class="sub" style="margin-bottom:10px">Учётная запись выбирается на каждом устройстве отдельно. Демо-режим не синхронизируется и не трогает ваши данные.</div>
     <div style="display:flex;flex-direction:column;gap:6px" id="ww22-prof-list"></div></div>`);
   ww22FillProf();
@@ -7836,22 +7798,22 @@ function ww22FillProf() {
   const m = WW22_PROFILES.main, v = WW22_PROFILES.parents, dm = WW22_PROFILES.demo;
   const mainActive = cur === "main", viewActive = cur === "parents", demoActive = cur === "demo";
   el.innerHTML = `<div class="ww22-prof-row${mainActive ? " active" : ""}">
-      <div style="font-size:20px">${m.icon}</div>
+      <div style="font-size:20px">${ww28Icon(m.icon)}</div>
       <div class="pm"><div class="pt">${m.name}</div><div class="ps">${m.desc}</div></div>
       ${mainActive ? `<span class="tag" style="background:var(--green-bg);color:var(--green);font-weight:700">Активна</span>` : demoActive ? `<button class="btn btn-ghost btn-sm" onclick="ww22Switch('main')">Вернуться</button>` : `<button class="btn btn-ghost" onclick="ww22Switch('main')">Включить</button>`}
     </div>
     <div class="ww22-demo-sub${demoActive ? " active" : ""}">
-      <div style="font-size:16px">${dm.icon}</div>
+      <div style="font-size:16px">${WW28_ICONS.film}</div>
       <div class="pm"><div class="pt">${dm.name}</div><div class="ps">${dm.desc}</div></div>
-      ${demoActive ? `<span class="tag" style="background:var(--green-bg);color:var(--green);font-weight:700">Активен</span><button class="btn btn-ghost btn-sm" onclick="ww22DemoReset()" title="Сбросить демо-данные">↺</button>` : `<button class="btn btn-ghost btn-sm" onclick="ww22Switch('demo')">Включить</button>`}
+      ${demoActive ? `<span class="tag" style="background:var(--green-bg);color:var(--green);font-weight:700">Активен</span><button class="btn btn-ghost btn-sm" onclick="ww22DemoReset()" title="Сбросить демо-данные">${WW28_ICONS.history}</button>` : `<button class="btn btn-ghost btn-sm" onclick="ww22Switch('demo')">Включить</button>`}
     </div>
     <div class="ww22-prof-row${viewActive ? " active" : ""}" style="margin-top:4px">
-      <div style="font-size:20px">${v.icon}</div>
+      <div style="font-size:20px">${ww28Icon(v.icon)}</div>
       <div class="pm"><div class="pt">${v.name}</div><div class="ps">${v.desc}</div></div>
       ${viewActive ? `<span class="tag" style="background:var(--green-bg);color:var(--green);font-weight:700">Активна</span>` : `<button class="btn btn-ghost" onclick="ww22Switch('parents')">Включить</button>`}
     </div>
     ${cur === "main" ? `<div class="ww22-demo-sub" style="align-items:flex-start">
-      <div style="font-size:16px">🔑</div>
+      <div style="font-size:16px">${WW28_ICONS.key}</div>
       <div class="pm">
         <div class="pt">Доступ по коду</div>
         <div class="ps">${S.viewerPin ? "Код задан. Отправьте человеку ссылку и код — он зайдёт в «Просмотр» со своего устройства." : "Задайте код, чтобы дать кому-то доступ только для просмотра по отдельной ссылке."}</div>
@@ -7863,7 +7825,7 @@ function ww22FillProf() {
       </div>
     </div>
     <div class="ww22-demo-sub" style="align-items:flex-start">
-      <div style="font-size:16px">👁</div>
+      <div style="font-size:16px">${WW28_ICONS.eye}</div>
       <div class="pm">
         <div class="pt">Что видно в режиме «Просмотр»</div>
         <div class="ps">Снимите галочки с разделов, которые не должен видеть тот, кто зашёл по коду.</div>
@@ -7986,7 +7948,7 @@ function ww342Guard() {
     S.settings.observerMode = true;
     wwPersist();
     applyObserverMode();
-    setObserverMode = function () { toast("🔒 Учётная запись «Просмотр» — только просмотр. Смените учётную запись, чтобы редактировать."); };
+    setObserverMode = function () { toast("Учётная запись «Просмотр» — только просмотр. Смените учётную запись, чтобы редактировать."); };
     ww24ApplyViewSections();
     nav(activePage());
   } else if (localStorage.getItem(WW22_SW_FLAG) === "1") {
@@ -8056,7 +8018,7 @@ async function ww23Enable() {
   if (isObserver()) return false;
   if (!window.crypto || !crypto.subtle) { toast("Шифрование не поддерживается этим браузером"); return false; }
   const p1 = await wwPrompt("Минимум 8 символов.", { title: "Мастер-пароль шифрования", type: "password", okText: "Далее",
-    hint: "⚠️ Запишите его отдельно: без мастер-пароля восстановить пароли невозможно — ни из облака, ни через поддержку.",
+    hint: "Запишите его отдельно: без мастер-пароля восстановить пароли невозможно — ни из облака, ни через поддержку.",
     validate: (v) => (v && v.length >= 8) ? "" : "Минимум 8 символов" });
   if (p1 === null) return false;
   if (p1.length < 8) { toast("Минимум 8 символов"); return false; }
@@ -8069,7 +8031,7 @@ async function ww23Enable() {
   S.pwVault = { v: 1, salt, iv: "", ct: "" };
   S.passwords = [];
   await ww23Seal(); save(); renderPasswords();
-  toast("🔒 Пароли зашифрованы (AES-256)");
+  toast("Пароли зашифрованы (AES-256)");
   return true;
 }
 async function ww23Disable() {
@@ -8103,7 +8065,7 @@ function ww23FillToolbar() {
   const el = document.getElementById("ww23-enc-btns"); if (!el) return;
   if (!ww23Enabled()) el.innerHTML = isObserver() ? "" : '<button class="btn btn-ghost btn-sm" onclick="ww23Enable()" title="Зашифровать логины и пароли (AES-256)">' + WWI.unlock + ' Включить шифрование</button>';
   else if (!WW23.key) el.innerHTML = '<span class="tag">' + WWI.lock + ' AES-256</span>';
-  else el.innerHTML = '<span class="tag">' + WWI.unlock + ' открыто</span><button class="btn btn-ghost btn-sm" onclick="ww23LockNow()" title="Заблокировать раздел">🔒 Закрыть</button><button class="btn btn-ghost btn-sm" onclick="ww23ChangeMp()" title="Сменить мастер-пароль">🔑</button>' + (isObserver() ? "" : '<button class="btn btn-ghost btn-sm" onclick="ww23Disable()" title="Отключить шифрование">✕</button>');
+  else el.innerHTML = '<span class="tag">' + WWI.unlock + ' открыто</span><button class="btn btn-ghost btn-sm" onclick="ww23LockNow()" title="Заблокировать раздел">' + WW28_ICONS.lock + ' Закрыть</button><button class="btn btn-ghost btn-sm" onclick="ww23ChangeMp()" title="Сменить мастер-пароль">' + WW28_ICONS.key + '</button>' + (isObserver() ? "" : '<button class="btn btn-ghost btn-sm" onclick="ww23Disable()" title="Отключить шифрование">✕</button>');
 }
 const _renderPasswords23 = renderPasswords;
 renderPasswords = function () {
@@ -8122,7 +8084,7 @@ renderPasswords = function () {
     document.getElementById("pass-cats").innerHTML = "";
     const el = document.getElementById("pass-list");
     el.className = "card";
-    el.innerHTML = '<div class="empty"><div class="big">🔐</div>Раздел зашифрован (AES-256).<div style="max-width:300px;margin:12px auto 0;display:flex;gap:8px"><input id="ww23-mp" type="password" placeholder="Мастер-пароль" autocomplete="off" style="flex:1" onkeydown="if(event.key===&quot;Enter&quot;)ww23Unlock()"><button class="btn btn-primary" onclick="ww23Unlock()">Открыть</button></div><div class="sub" id="ww23-unlock-msg" style="margin-top:8px;color:var(--red)"></div></div>';
+    el.innerHTML = '<div class="empty"><div class="big">' + WW28_ICONS.lock + '</div>Раздел зашифрован (AES-256).<div style="max-width:300px;margin:12px auto 0;display:flex;gap:8px"><input id="ww23-mp" type="password" placeholder="Мастер-пароль" autocomplete="off" style="flex:1" onkeydown="if(event.key===&quot;Enter&quot;)ww23Unlock()"><button class="btn btn-primary" onclick="ww23Unlock()">Открыть</button></div><div class="sub" id="ww23-unlock-msg" style="margin-top:8px;color:var(--red)"></div></div>';
     wwFocus("ww23-mp");
     return;
   }
@@ -8138,7 +8100,7 @@ renderPasswords = function () {
     if (n && list && !isObserver() && !document.getElementById("ww44-pw-warn")) {
       list.insertAdjacentHTML("beforebegin",
         '<div id="ww44-pw-warn" class="card" style="border-color:var(--danger);display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px">' +
-        '<span style="font-size:20px">⚠️</span>' +
+        '<span style="font-size:20px">' + WW28_ICONS.trianglealert + '</span>' +
         '<div style="flex:1;min-width:200px"><b>' + n + ' ' + wwPlural(n, "запись", "записи", "записей") + ' без шифрования</b>' +
         '<div class="muted" style="font-size:12px">Хранятся открытым текстом на устройстве и в облачной копии.</div></div>' +
         '<button class="btn btn-primary btn-sm" onclick="ww23Enable()">Зашифровать</button></div>');
@@ -8225,7 +8187,7 @@ renderOps = function () {
   const ym = mEl.value, type = document.getElementById("ops-type").value,
     cid = document.getElementById("ops-cat").value, q = document.getElementById("ops-q").value.toLowerCase();
   const catSel = document.getElementById("ops-cat");
-  if (catSel.options.length <= 1) catSel.innerHTML = '<option value="">Все категории</option>' + S.categories.map((c) => `<option value="${c.id}">${c.icon} ${esc(c.name)}</option>`).join("");
+  if (catSel.options.length <= 1) catSel.innerHTML = '<option value="">Все категории</option>' + S.categories.map((c) => `<option value="${c.id}"> ${esc(c.name)}</option>`).join("");
   let tx = ww23OpsAll ? S.transactions.slice() : monthTxAll(ym);
   if (type) tx = tx.filter((t) => t.type === type);
   if (cid) tx = tx.filter((t) => t.categoryId === cid);
@@ -8312,7 +8274,7 @@ function ww23CatsLabel() {
   ww23CatsInit();
   if (ww23CatsAll()) return "Все категории ▾";
   if (!ww23AnCats.length) return "Выбрать категории ▾";
-  if (ww23AnCats.length === 1) { const c = cat(ww23AnCats[0]); return (c ? c.icon + " " + c.name : "—") + " ▾"; }
+  if (ww23AnCats.length === 1) { const c = cat(ww23AnCats[0]); return (c ? c.name : "—") + " ▾"; }
   const n = ww23AnCats.length;
   const word = (n % 10 === 1 && n % 100 !== 11) ? "категория" : ((n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20)) ? "категории" : "категорий");
   return n + " " + word + " ▾";
@@ -8326,7 +8288,7 @@ function ww23CatSheet() {
     '<div class="ww26-sheet" id="ww23-cat-sheet">' +
     row(WW23_ALL, "<b>Все категории</b>", all) +
     '<div class="opt" style="cursor:default;opacity:.7" onclick="event.stopPropagation()"><span class="sub">Или отметьте нужные — их можно сравнить на одной диаграмме</span></div>' +
-    S.categories.map((c) => row(c.id, esc(c.icon + " " + c.name), !all && ww23AnCats.indexOf(c.id) >= 0)).join("") +
+    S.categories.map((c) => row(c.id, ww28Icon(c.icon,c.name) + " " + esc(c.name), !all && ww23AnCats.indexOf(c.id) >= 0)).join("") +
     '</div>' +
     '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">' +
     '<button class="btn btn-ghost btn-sm" onclick="ww23CatClear()">Снять всё</button>' +
@@ -8360,9 +8322,9 @@ renderAnalytics = function () {
       '<div class="card" id="ww23-an-cmp-card"><h2 class="ww401-cmp-head">Сравнение месяцев' +
       '<span class="ww401-cmp-ctl">' +
       '<input type="month" id="ww23-cmp-a" onchange="ww23CmpSet(\'a\',this.value)" title="С каким месяцем сравниваем">' +
-      '<button class="btn btn-ghost btn-sm" onclick="ww23CmpSwap()" title="Поменять месяцы местами">⇄</button>' +
+      '<button class="btn btn-ghost btn-sm" onclick="ww23CmpSwap()" title="Поменять месяцы местами">' + WW28_ICONS.transfer + '</button>' +
       '<input type="month" id="ww23-cmp-b" onchange="ww23CmpSet(\'b\',this.value)" title="Какой месяц сравниваем">' +
-      '<button class="btn btn-ghost btn-sm" onclick="ww23CmpReset()" title="Вернуть прошлый и текущий месяц">↺</button>' +
+      '<button class="btn btn-ghost btn-sm" onclick="ww23CmpReset()" title="Вернуть прошлый и текущий месяц">' + WW28_ICONS.history + '</button>' +
       '</span></h2><div id="ww23-an-cmp"></div></div></div>' +
       '<div class="section card" id="ww23-an-tags-card"><h2 style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">Отчёт по тегам<span class="chips" style="margin:0" id="ww23-tag-chips"></span></h2><div id="ww23-an-tags"></div></div>');
   }
@@ -8441,7 +8403,7 @@ function ww23Trend() {
   const MAXS = 6;
   let stacks = ordered.slice(0, MAXS).map((id, i) => {
     const c = cat(id) || { icon: "📌", name: "—" };
-    return { name: c.icon + " " + c.name, color: PALETTE[i % PALETTE.length], values: acc[id] };
+    return { name: c.name, color: PALETTE[i % PALETTE.length], values: acc[id] };
   });
   if (ordered.length > MAXS) {
     const rest = months.map((_, i) => ordered.slice(MAXS).reduce((s, id) => s + acc[id][i], 0));
@@ -8514,7 +8476,7 @@ function ww23Compare() {
   el.innerHTML = `<div class="sub" style="margin-bottom:8px">Средний расход в день: <b>${money(avgCur)}</b> в ${esc(ww23YmLabel(bym))} · ${money(avgPrev)} в ${esc(ww23YmLabel(aym))}` +
     (same ? " · выбран один и тот же месяц" : "") + `</div>` +
     `<table class="ww23-cmp-table"><tr><th>Категория</th><th>${esc(ww23YmLabel(aym))}</th><th>${esc(ww23YmLabel(bym))}</th><th>Δ</th></tr>` +
-    ids.map((id) => { const c = cat(id) || { icon: "📌", name: "—" }; return `<tr><td>${c.icon} ${esc(c.name)}</td><td>${money(prev[id] || 0)}</td><td>${money(cur[id] || 0)}</td><td>${arrow(cur[id] || 0, prev[id] || 0)}</td></tr>`; }).join("") +
+    ids.map((id) => { const c = cat(id) || { icon: "📌", name: "—" }; return `<tr><td>${ww28Icon(c.icon,c.name)} ${esc(c.name)}</td><td>${money(prev[id] || 0)}</td><td>${money(cur[id] || 0)}</td><td>${arrow(cur[id] || 0, prev[id] || 0)}</td></tr>`; }).join("") +
     `<tr><td><b>Итого</b></td><td><b>${money(prevT)}</b></td><td><b>${money(curT)}</b></td><td>${arrow(curT, prevT)}</td></tr></table>`;
 }
 function ww23Tags() {
@@ -8530,9 +8492,9 @@ function ww23Tags() {
     t.tags.forEach((tag) => { const m = map[tag] = map[tag] || { n: 0, exp: 0, inc: 0 }; m.n++; if (t.type === "expense") m.exp += +t.amount; else m.inc += +t.amount; });
   });
   const rows = Object.entries(map).sort((a, b) => (b[1].exp + b[1].inc) - (a[1].exp + a[1].inc));
-  if (!rows.length) { el.innerHTML = '<div class="empty"><div class="big">🏷️</div>Нет операций с тегами за период.<div class="sub" style="margin-top:6px">Добавляйте метки в форме операции или пишите #тег в быстрой строке — и считайте расходы на события сквозь категории.</div></div>'; return; }
+  if (!rows.length) { el.innerHTML = '<div class="empty"><div class="big">' + WW28_ICONS.tag + '</div>Нет операций с тегами за период.<div class="sub" style="margin-top:6px">Добавляйте метки в форме операции или пишите #тег в быстрой строке — и считайте расходы на события сквозь категории.</div></div>'; return; }
   el.innerHTML = '<table class="ww23-cmp-table"><tr><th>Тег</th><th>Операций</th><th>Расходы</th><th>Доходы</th></tr>' +
-    rows.map(([tag, m]) => `<tr><td>🏷️ #${esc(tag)}</td><td>${m.n}</td><td>${m.exp ? money(m.exp) : "—"}</td><td>${m.inc ? "+" + money(m.inc) : "—"}</td></tr>`).join("") + "</table>";
+    rows.map(([tag, m]) => `<tr><td>${WW28_ICONS.tag} #${esc(tag)}</td><td>${m.n}</td><td>${m.exp ? money(m.exp) : "—"}</td><td>${m.inc ? "+" + money(m.inc) : "—"}</td></tr>`).join("") + "</table>";
 }
 
 /* ---------- 5. Импорт выписок CSV с автокатегориями ---------- */
@@ -8550,7 +8512,7 @@ wwOnSettings("v2.3: кнопка импорта CSV", 30, function () {
          по смыслу способы занести операции пачкой. */
       if (!document.getElementById("ww37-shot-btn")) {
         const csvBtn = document.getElementById("ww23-csv-btn");
-        const shotHtml = '<button class="btn btn-ghost btn-sm" id="ww37-shot-btn" title="Нужен интернет" onclick="document.getElementById(&quot;ww37-shot-file&quot;).click()">📷 Импорт по скриншоту</button>';
+        const shotHtml = '<button class="btn btn-ghost btn-sm" id="ww37-shot-btn" title="Нужен интернет" onclick="document.getElementById(&quot;ww37-shot-file&quot;).click()">' + WW28_ICONS.camera + ' Импорт по скриншоту</button>';
         if (csvBtn) csvBtn.insertAdjacentHTML("afterend", " " + shotHtml); else card.insertAdjacentHTML("beforeend", shotHtml);
         document.body.insertAdjacentHTML("beforeend", '<input type="file" id="ww37-shot-file" accept="image/png,image/jpeg,image/webp,image/heic" multiple style="display:none" onchange="ww37Pick(this)">');
       }
@@ -9047,7 +9009,7 @@ function ww23ReviewRow(it) {
   var cats = S.categories.filter(function (c) { return c.type === it.type; });
   var opts = '<option value="">— выберите категорию —</option>' +
     cats.map(function (c) {
-      return '<option value="' + c.id + '"' + (c.id === it.categoryId ? " selected" : "") + ">" + esc(c.icon + " " + c.name) + "</option>";
+      return '<option value="' + c.id + '"' + (c.id === it.categoryId ? " selected" : "") + ">" + esc(c.name) + "</option>";
     }).join("");
   var d = it.date.split("-");
   return '<tr class="ww23-rev-row' + (it.skip ? " skipped" : "") + '" data-i="' + it.i + '">' +
@@ -9314,7 +9276,7 @@ function ww23CsvPreview() {
   el.innerHTML = '<div class="sub" style="margin:4px 0 6px">Распознано: <b>' + res.out.length + "</b>" + (res.skipped ? " · пропущено строк: " + res.skipped : "") + (dups ? " · дубликатов (будут пропущены): " + dups : "") + "</div>" +
     '<table class="ww23-cmp-table">' + res.out.slice(0, 8).map((x) => {
       const c = cat(x.categoryId) || { icon: "📌", name: "—" };
-      return `<tr><td>${x.date}</td><td style="color:var(--${x.type === "income" ? "green" : "red"})">${x.type === "income" ? "+" : "−"}${money(x.amount)}</td><td style="text-align:left">${esc(x.note.slice(0, 24))}</td><td style="text-align:left">${c.icon} ${esc(c.name)}</td></tr>`;
+      return `<tr><td>${x.date}</td><td style="color:var(--${x.type === "income" ? "green" : "red"})">${x.type === "income" ? "+" : "−"}${money(x.amount)}</td><td style="text-align:left">${esc(x.note.slice(0, 24))}</td><td style="text-align:left">${ww28Icon(c.icon,c.name)} ${esc(c.name)}</td></tr>`;
     }).join("") + "</table>" + (res.out.length > 8 ? '<div class="sub">… и ещё ' + (res.out.length - 8) + "</div>" : "");
 }
 function ww23CsvImport() {
@@ -9372,12 +9334,12 @@ function exportPdf() {
   const txs = (S.transactions || []).filter((t) => !t.transfer && inRange(t.date));
   const incBy = {}, expBy = {}; let inc = 0, exp = 0;
   txs.forEach((t) => { if (t.type === "income") { incBy[t.categoryId] = (incBy[t.categoryId] || 0) + +t.amount; inc += +t.amount; } else { expBy[t.categoryId] = (expBy[t.categoryId] || 0) + +t.amount; exp += +t.amount; } });
-  const nm = (cid) => { const c = cat(cid); return c ? c.icon + " " + c.name : "📌 Без категории"; };
+  const nm = (cid) => { const c = cat(cid); return c ? c.name : "Без категории"; };
   const rowsFor = (obj, tot) => { const ks = Object.keys(obj).sort((a, b) => obj[b] - obj[a]); if (!ks.length) return '<tr><td colspan="3" style="color:#888">Нет операций</td></tr>'; return ks.map((cid) => '<tr><td>' + esc(nm(cid)) + '</td><td class="r">' + money(obj[cid]) + '</td><td class="r">' + (tot ? Math.round(obj[cid] / tot * 100) : 0) + '%</td></tr>').join(""); };
   const fmtD = (d) => d ? d.split("-").reverse().join(".") : "";
   const rangeTxt = from ? (fmtD(from) + " — " + fmtD(to)) : "за всё время";
   let credHtml = "";
-  (S.credits || []).forEach((c) => { const sch = buildSchedule(c).filter((x) => inRange(x.date)); if (sch.length) credHtml += sch.map((x) => '<tr><td>' + esc(c.name) + '</td><td>' + fmtD(x.date) + (x.grace ? " 🟡" : "") + '</td><td class="r">' + money(x.payment) + '</td></tr>').join(""); });
+  (S.credits || []).forEach((c) => { const sch = buildSchedule(c).filter((x) => inRange(x.date)); if (sch.length) credHtml += sch.map((x) => '<tr><td>' + esc(c.name) + '</td><td>' + fmtD(x.date) + (x.grace ? " " : "") + '</td><td class="r">' + money(x.payment) + '</td></tr>').join(""); });
   if (!credHtml) credHtml = '<tr><td colspan="3" style="color:#888">Нет платежей в периоде</td></tr>';
   const net = inc - exp;
   const html = '<div class="pr-doc">' +
@@ -9577,54 +9539,10 @@ renderCoins = function () {
   if (at) at.textContent = money(accs.reduce((s, a) => s + accBalPeriod(a.id), 0));
   if (et) et.textContent = "\u2212" + money(expTotal);
 };
-/* ===== v2.8: минималистичные иконки в стиле Apple (SF Symbols) ===== */
-function ww28Svg(p) { return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`; }
-const WW28_ICONS = {
-  cart: ww28Svg('<circle cx="9.5" cy="19.5" r="1.2"/><circle cx="17" cy="19.5" r="1.2"/><path d="M3 4h2l2.5 11.5h10L20.5 8H6.2"/>'),
-  house: ww28Svg('<path d="M4 11l8-7 8 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5.5h4V20"/>'),
-  fuel: ww28Svg('<path d="M5 20V6a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v14"/><path d="M4 20h10"/><path d="M13 10h2a2 2 0 0 1 2 2v4.5a1.5 1.5 0 0 0 3 0V10.5L17.5 8"/><path d="M7.5 8h3"/>'),
-  box: ww28Svg('<path d="M3.5 7.5L12 3l8.5 4.5v9L12 21l-8.5-4.5z"/><path d="M3.5 7.5L12 12l8.5-4.5"/><path d="M12 12v9"/>'),
-  globe: ww28Svg('<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17"/><path d="M12 3.5c2.4 2.3 3.7 5.2 3.7 8.5s-1.3 6.2-3.7 8.5c-2.4-2.3-3.7-5.2-3.7-8.5s1.3-6.2 3.7-8.5z"/>'),
-  phone: ww28Svg('<rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 17.5h2"/>'),
-  food: ww28Svg('<path d="M6 3v5a2 2 0 0 0 4 0V3"/><path d="M8 10v11"/><path d="M17 3c-1.3 1.9-2 4.4-2 7h2v11"/>'),
-  car: ww28Svg('<path d="M5.5 12l1.4-4.3A2 2 0 0 1 8.8 6.3h6.4a2 2 0 0 1 1.9 1.4L18.5 12"/><rect x="4" y="12" width="16" height="5.5" rx="1.5"/><path d="M7.2 14.8h.01M16.8 14.8h.01"/><path d="M5.5 17.5V19M18.5 17.5V19"/>'),
-  pill: ww28Svg('<rect x="3.2" y="8.8" width="17.6" height="6.4" rx="3.2" transform="rotate(-45 12 12)"/><path d="M8.6 15.4l6.8-6.8"/>'),
-  heart: ww28Svg('<path d="M12 20s-7-4.4-8.4-8.8C2.7 8.1 4.3 5.2 7.3 5.2c1.9 0 3.5 1 4.7 2.9 1.2-1.9 2.8-2.9 4.7-2.9 3 0 4.6 2.9 3.7 6C19 15.6 12 20 12 20z"/>'),
-  bank: ww28Svg('<path d="M3.5 9L12 4.5 20.5 9"/><path d="M4.5 9.5h15"/><path d="M6.5 10v6.5M10.2 10v6.5M13.8 10v6.5M17.5 10v6.5"/><path d="M4 19.5h16"/>'),
-  pin: ww28Svg('<path d="M12 16.5V21"/><path d="M8.5 3.5h7l-.9 6 2.6 3.2a1 1 0 0 1-.8 1.6H7.6a1 1 0 0 1-.8-1.6l2.6-3.2z"/>'),
-  transfer: ww28Svg('<path d="M6.5 8.5H18l-3-3"/><path d="M17.5 15.5H6l3 3"/>'),
-  briefcase: ww28Svg('<rect x="3.6" y="7.5" width="17" height="12" rx="2"/><path d="M9 7.5V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1.5"/><path d="M3.5 12.5h17"/>'),
-  banknote: ww28Svg('<rect x="3" y="6.5" width="18" height="11" rx="1.8"/><circle cx="12" cy="12" r="2.6"/><path d="M6.2 9.5h.01M17.8 14.5h.01"/>'),
-  receipt: ww28Svg('<path d="M6 3h12v18l-2-1.5-2 1.5-2-1.5L10 21l-2-1.5L6 21z"/><path d="M9 8h6M9 12h6"/>'),
-  bolt: ww28Svg('<path d="M13 2.5L5.5 13H11l-1 8.5L18.5 11H13z"/>'),
-  gift: ww28Svg('<rect x="4" y="10" width="16" height="10" rx="1.5"/><path d="M4 10h16M12 10v10"/><path d="M12 10c-4 0-5.5-1.5-5.5-3S8 4.5 9.5 5 12 8 12 10zm0 0c4 0 5.5-1.5 5.5-3S16 4.5 14.5 5 12 8 12 10z"/>'),
-  /* v4.21: футболка и гаечный ключ. Раньше у категорий «Одежда» и «Дом и
-     ремонт» векторных значков не было, и ww28Icon возвращал сам эмодзи —
-     цветной, объёмный, рядом с линейными иконками он бросался в глаза. */
-  /* v4.22: чашка — чтобы «Кафе и рестораны» отличались от «Обедов»/еды.
-     Раньше ☕ вело на food (вилка с ножом), и обе категории выглядели
-     одинаково. */
-  cup: ww28Svg('<path d="M4 8h13v5.5a4.5 4.5 0 01-4.5 4.5h-4A4.5 4.5 0 014 13.5z"/><path d="M17 9.5h1.6a2.4 2.4 0 010 4.8H17"/><path d="M6.5 3.2c-.7.9-.7 1.7 0 2.6M10 3.2c-.7.9-.7 1.7 0 2.6M13.5 3.2c-.7.9-.7 1.7 0 2.6"/>'),
-  shirt: ww28Svg('<path d="M8.5 3.5L12 6l3.5-2.5L20 6l-1.5 4-2 -0.8V20.5h-9V9.2l-2 .8L4 6z"/>'),
-  tool: ww28Svg('<path d="M14.7 6.3a3.9 3.9 0 015.1 5.1l-1.6-1.6-2 .4-.4-2z"/><path d="M15.3 10.9L5.6 20.6a1.9 1.9 0 01-2.7-2.7l9.7-9.7"/>'),
-  card: ww28Svg('<rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="M3 9.5h18"/><path d="M6.5 14.5h4"/>'),
-};
-const WW28_EMOJI = { "🛒": "cart", "🛍": "cart", "🏠": "house", "🏡": "house", "⛽": "fuel", "📦": "box", "🌐": "globe", "🌍": "globe", "🌎": "globe", "📱": "phone", "☎": "phone", "📞": "phone", "🍱": "food", "🍽": "food", "🍔": "food", "🍕": "food", "☕": "cup", "🍵": "cup", "🥗": "food", "🚗": "car", "🚙": "car", "🚕": "car", "🚘": "car", "💊": "pill", "🏥": "pill", "❤": "heart", "💛": "heart", "🧡": "heart", "💚": "heart", "💙": "heart", "💜": "heart", "💖": "heart", "💕": "heart", "🏛": "bank", "🏦": "bank", "📌": "pin", "📍": "pin", "🔄": "transfer", "🔁": "transfer", "💱": "transfer", "💼": "briefcase", "💵": "banknote", "💰": "banknote", "💸": "banknote", "🪙": "banknote", "🧾": "receipt", "📄": "receipt", "⚡": "bolt", "💡": "bolt", "🎁": "gift", "💳": "card", "👕": "shirt", "👔": "shirt", "🧥": "shirt", "👗": "shirt", "👖": "shirt", "🔧": "tool", "🛠": "tool", "🔨": "tool" };
-const WW28_BY_NAME = [[/зарплат|заработ/, "briefcase"], [/бензин|топлив|азс/, "fuel"], [/коммунал|жкх|кварт/, "house"], [/интернет/, "globe"], [/связ|телефон|мобил/, "phone"], [/кафе|ресторан|кофе/, "cup"], [/обед|еда|продукт|питан/, "food"], [/авто|машин|такси/, "car"], [/здоров|аптек|лекарств|медиц/, "pill"], [/кредит|банк|ипотек/, "bank"], [/перевод/, "transfer"], [/бытов/, "receipt"], [/покупк|магазин/, "cart"], [/кладов|склад/, "box"], [/доход/, "banknote"], [/подар|развлеч|досуг/, "gift"], [/одежд|обув|гардероб/, "shirt"], [/ремонт|инструмент|дом и/, "tool"], [/проч/, "pin"]];
-/* ===================== v4.27: те же значки внутри кольца =====================
-   Кружки на кольце рисуются на canvas и подставляли туда сам эмодзи — цветной
-   и объёмный, тогда как в списке под диаграммой те же категории показаны
-   линейными значками. Получался разнобой в пределах одной карточки.
-   Здесь берём ту же SVG-разметку, что и в списке, подменяем currentColor на
-   конкретный цвет (внутри <img> currentColor не работает) и растрируем в
-   картинку. Картинки кэшируются по ключу «значок+цвет», поэтому при
-   перерисовке заново ничего не грузится.
-   Если значка в наборе нет или картинка ещё не готова — рисуем эмодзи, как
-   раньше: лучше показать хоть что-то, чем пустой кружок. */
+/* Для canvas подставляем цвет темы в SVG и кэшируем изображение. */
 const _ww427Cache = new Map();
 function ww427IconImg(ic, name, color, onReady) {
   const svg = ww28Icon(ic, name);
-  if (!/^<svg/.test(svg)) return null;                 /* в наборе нет — останется эмодзи */
   const key = (ic || "") + "|" + (name || "") + "|" + color;
   let img = _ww427Cache.get(key);
   if (img) return img;
@@ -9643,19 +9561,6 @@ function ww427IconImg(ic, name, color, onReady) {
   _ww427Cache.set(key, img);
   return img;
 }
-function ww28Icon(ic, name) {
-  const key = (ic || "").replace(/[\uFE0F\u20E3]/g, "").trim();
-  let k = WW28_EMOJI[key];
-  if (!k && name) { const n = name.toLowerCase(); const hit = WW28_BY_NAME.find((p) => p[0].test(n)); if (hit) k = hit[1]; }
-  return k ? WW28_ICONS[k] : (ic || "•");
-}
-function ww28AccIcon(a) {
-  const n = (a.name || "").toLowerCase();
-  if (/карт|card|visa|виза|мир/.test(n)) return WW28_ICONS.card;
-  if (/налич|cash|кэш|кеш/.test(n)) return WW28_ICONS.banknote;
-  if (/сбер|банк|bank|счет|счёт|вклад/.test(n)) return WW28_ICONS.bank;
-  return esc(a.name.slice(0, 1).toUpperCase());
-}
 /* v3.4.1: перерисовать напоминания уже с SVG-иконками (первый рендер проходит до их определения) */
 try { if (typeof renderReminders === "function" && document.getElementById("dash-reminders")) renderReminders(); } catch (e) {}
 
@@ -9668,7 +9573,7 @@ function ww29Add(kind) {
     <div class="fg"><label>Название</label><input id="ww29-name" placeholder="${isAcc ? "Например: Вклад" : (kind === "income" ? "Например: Подработка" : "Например: Спорт")}"></div>
     ${isAcc
     ? '<div class="fg"><label>Начальный баланс, ₽</label><input id="ww29-bal" type="number" value="0"></div>'
-    : `<div class="fg"><label>Эмодзи-иконка (необязательно)</label><input id="ww29-icon" placeholder="${kind === "income" ? "💵" : "📌"}"></div>`}
+    : `<div class="fg"><label>Иконка</label>${wwIconPicker("ww29-icon", kind === "income" ? "💵" : "📌")}</div>`}
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="btn btn-ghost" onclick="closeModal()">Отмена</button><button class="btn btn-primary" onclick="ww29Save('${kind}')">Добавить</button></div>`);
   wwFocus("ww29-name");
 }
@@ -9696,8 +9601,8 @@ function ww26AccMenu(e, id) {
   const menu = document.createElement("div");
   menu.id = "ww26-acc-menu"; menu.className = "view-menu-pop"; menu.dataset.id = id;
   menu.innerHTML = `
-    <button class="view-menu-item" onclick="ww26EditAccBalance('${id}')">✎ Изменить сумму</button>
-    <button class="view-menu-item" onclick="ww26DeleteAccount('${id}')" style="color:var(--red)">🗑 Удалить счёт</button>`;
+    <button class="view-menu-item" onclick="ww26EditAccBalance('${id}')">${WW28_ICONS.pencil} Изменить сумму</button>
+    <button class="view-menu-item" onclick="ww26DeleteAccount('${id}')" style="color:var(--red)">${WW28_ICONS.trash} Удалить счёт</button>`;
   document.body.appendChild(menu);
   const r = e.currentTarget.getBoundingClientRect();
   const top = Math.min(r.bottom + 6, window.innerHeight - 100);
@@ -10241,7 +10146,7 @@ try {
     var b = document.createElement("button");
     b.className = "btn btn-ghost btn-sm";
     b.id = "ww38-test-btn";
-    b.textContent = "📨 Тест уведомления";
+    b.innerHTML = WW28_ICONS.mail + " Тест уведомления";
     b.onclick = function () { ww38TestNotif(); };
     row.appendChild(b);
   }
@@ -10356,7 +10261,7 @@ try {
   function addCard() {
     if (document.getElementById("ww39-card")) { ww39Render(); return; }
     var grid = document.querySelector("#page-settings .grid.grid-2"); if (!grid) return;
-    grid.insertAdjacentHTML("beforeend", "<div class='card' id='ww39-card'><h2>📡 Фоновые push</h2><div class='sub' style='margin:2px 0 12px'>Напоминания о платежах приходят, даже когда приложение закрыто. Требуется один раз настроить серверную часть в Supabase — инструкция в файле push-server/README-push.md из архива. На iPhone: iOS 16.4+ и приложение добавлено на экран Домой.</div><div id='ww39-ui'></div></div>");
+    grid.insertAdjacentHTML("beforeend", "<div class='card' id='ww39-card'><h2>" + WW28_ICONS.radio + " Фоновые push</h2><div class='sub' style='margin:2px 0 12px'>Напоминания о платежах приходят, даже когда приложение закрыто. Требуется один раз настроить серверную часть в Supabase — инструкция в файле push-server/README-push.md из архива. На iPhone: iOS 16.4+ и приложение добавлено на экран Домой.</div><div id='ww39-ui'></div></div>");
     ww39Render();
   }
 
@@ -10382,7 +10287,7 @@ try {
     var label = ww52PlainTitle(text), icon = WW52_ICONS[label] || "⚙️";
     h.textContent = "";
     var title = document.createElement("span"); title.className = "set-title";
-    var ic = document.createElement("span"); ic.className = "set-icon"; ic.setAttribute("aria-hidden", "true"); ic.textContent = icon;
+    var ic = document.createElement("span"); ic.className = "set-icon"; ic.setAttribute("aria-hidden", "true"); ic.innerHTML = label === "Синхронизация Supabase" ? WW28_ICONS.refreshcw : ww28Icon(icon);
     var tx = document.createElement("span"); tx.className = "set-label"; tx.textContent = label;
     title.appendChild(ic); title.appendChild(tx); h.appendChild(title);
   }
@@ -10802,12 +10707,12 @@ function ww331SetLogFilter(v) { _ww331LogFilter = v; ww331OpenLog(); }
 function ww331OpenLog() {
   const list = S.audit.filter((e) => !_ww331LogFilter || e.col === _ww331LogFilter);
   const opts = [["", "Все объекты"]].concat(WW331_COLS.map((c) => [c.key, c.label]));
-  showModal(`<div class="mhead"><h3>🕘 История изменений</h3><button class="x" onclick="closeModal()">✕</button></div>
+  showModal(`<div class="mhead"><h3>${WW28_ICONS.history} История изменений</h3><button class="x" onclick="closeModal()">✕</button></div>
     <div class="fg"><select onchange="ww331SetLogFilter(this.value)">${opts.map(([v, l]) => `<option value="${v}"${_ww331LogFilter === v ? " selected" : ""}>${l}</option>`).join("")}</select></div>
     <div style="max-height:52vh;overflow:auto">${list.length ? list.slice(0, 200).map((e) => {
       const [aTxt, aCol] = WW331_ACTION[e.action] || [e.action, "var(--t3)"];
       const det = (e.fields || []).map((f) => `${WW331_FIELDS[f.f] || f.f}: ${esc(f.from)} → <b>${esc(f.to)}</b>`).join("<br>");
-      return `<div class="ww331-row"><div class="ww331-ic">${e.icon || "•"}</div><div class="ww331-main">
+      return `<div class="ww331-row"><div class="ww331-ic">${ww28Icon(e.icon)}</div><div class="ww331-main">
         <div class="ww331-t">${esc(e.title || e.label)} <span style="color:${aCol};font-weight:700">· ${aTxt}</span></div>
         <div class="ww331-s">${esc(e.label)} · ${ww331When(e.ts)}${det ? "<br>" + det : ""}</div></div></div>`;
     }).join("") : '<div class="empty">Пока пусто — журнал заполнится после первых изменений</div>'}</div>
@@ -10959,21 +10864,21 @@ function ww331NotifGo(key, page) { ww331MarkRead(key, true); closeModal(); nav(p
 function ww331OpenNotifs() {
   const list = ww331Notifs();
   const unread = list.filter((n) => !ww331IsRead(n.key)).length;
-  showModal(`<div class="mhead"><h3>🔔 Уведомления${unread ? ` <span class="badge red">${unread}</span>` : ""}</h3><button class="x" onclick="closeModal()">✕</button></div>
+  showModal(`<div class="mhead"><h3>${WW28_ICONS.bell} Уведомления${unread ? ` <span class="badge red">${unread}</span>` : ""}</h3><button class="x" onclick="closeModal()">✕</button></div>
     <div id="ww331-notif-scroll" class="ww-scrollable" style="max-height:56vh;overflow:auto">${list.length ? list.map((n) => {
       const read = ww331IsRead(n.key);
       return `<div class="ww331-row${read ? "" : " ww331-unread"}" data-ww47-key="${esc(n.key)}">
-        <div class="ww331-ic">${n.icon}</div>
+        <div class="ww331-ic">${ww28Icon(n.icon)}</div>
         <div class="ww331-main" style="cursor:pointer" onclick="ww331NotifGo('${n.key}','${n.page}')">
           <div class="ww331-t">${esc(n.title)}${n.urgent ? ' <span class="badge red">срочно</span>' : ""}</div>
           <div class="ww331-s">${esc(n.sub)} · ${esc(n.amount)}</div>
         </div>
         ${read ? '<span class="sub" style="font-size:11px">прочитано</span>' : `<button class="btn btn-ghost btn-sm" onclick="ww331MarkRead('${n.key}')" title="Отметить прочитанным">✓</button>`}
       </div>`;
-    }).join("") : '<div class="empty"><div class="big">🎉</div>Ближайших платежей и превышений нет</div>'}</div>
+    }).join("") : '<div class="empty"><div class="big">' + WW28_ICONS.trophy + '</div>Ближайших платежей и превышений нет</div>'}</div>
     <div style="display:flex;gap:8px;margin-top:14px">
       <button class="btn btn-ghost" style="flex:1" onclick="ww331MarkAllRead()">Прочитать все</button>
-      <button class="btn btn-primary" style="flex:1" onclick="ww331ExportIcs()">📅 В календарь</button>
+      <button class="btn btn-primary" style="flex:1" onclick="ww331ExportIcs()">${WW28_ICONS.calendar} В календарь</button>
     </div>`);
 }
 
@@ -11003,7 +10908,7 @@ function ww331RenderTagBar() {
   const cur = ((document.getElementById("ops-q") || {}).value || "").trim().toLowerCase();
   bar.innerHTML = tags.length
     ? tags.slice(0, 24).map((t) => `<button class="ww331-tagchip${cur === ("#" + t).toLowerCase() ? " active" : ""}" onclick="ww331PickTag('${esc(t)}')">#${esc(t)}</button>`).join("")
-      + `<button class="ww331-tagchip" style="background:var(--bg);color:var(--t3)" onclick="ww331TagReport()">📊 отчёт по меткам</button>`
+      + `<button class="ww331-tagchip" style="background:var(--bg);color:var(--t3)" onclick="ww331TagReport()">${WW28_ICONS.chart} отчёт по меткам</button>`
     : `<span class="sub">Меток пока нет — добавьте их в операции через поле «Метки» или быстрым вводом: <b>450 обед #работа</b></span>`;
 }
 function ww331TagStats(scope) {
@@ -11035,7 +10940,7 @@ function ww331TagTable(scope) {
     </div></div>`).join("");
 }
 function ww331TagReport() {
-  showModal(`<div class="mhead"><h3>🏷️ Отчёт по меткам</h3><button class="x" onclick="closeModal()">✕</button></div>
+  showModal(`<div class="mhead"><h3>${WW28_ICONS.tag} Отчёт по меткам</h3><button class="x" onclick="closeModal()">✕</button></div>
     <div id="ww331-tagrep-modal"></div>
     <div class="fg"><div class="seg">
       <button class="${_ww331TagScope === "month" ? "active" : ""}" onclick="_ww331TagScope='month';ww331TagReport()">Текущий месяц</button>
@@ -11051,7 +10956,7 @@ function ww331RenderTagReport() {
     card.id = "ww331-tagrep"; card.className = "card"; card.style.marginTop = "14px";
     page.appendChild(card);
   }
-  card.innerHTML = `<h2>🏷️ Отчёт по меткам</h2>
+  card.innerHTML = `<h2>${WW28_ICONS.tag} Отчёт по меткам</h2>
     <div class="fg"><div class="seg">
       <button class="${_ww331TagScope === "month" ? "active" : ""}" onclick="_ww331TagScope='month';ww331RenderTagReport()">Текущий месяц</button>
       <button class="${_ww331TagScope === "all" ? "active" : ""}" onclick="_ww331TagScope='all';ww331RenderTagReport()">За всё время</button>
@@ -11095,13 +11000,13 @@ function ww331AfterOps() {
   ww331RenderTagBar();
   const head = document.querySelector("#page-ops .page-head > div");
   if (head && !document.getElementById("ww331-selbtn")) {
-    head.insertAdjacentHTML("afterbegin", `<button id="ww331-selbtn" class="btn btn-ghost" onclick="ww331ToggleSelMode()">☑ Выбрать</button>`);
+    head.insertAdjacentHTML("afterbegin", `<button id="ww331-selbtn" class="btn btn-ghost" onclick="ww331ToggleSelMode()">${WW28_ICONS.check} Выбрать</button>`);
   }
   const sb = document.getElementById("ww331-selbtn");
-  if (sb) { sb.textContent = _ww331SelMode ? "✕ Выбор" : "☑ Выбрать"; sb.classList.toggle("btn-primary", _ww331SelMode); }
+  if (sb) { sb.innerHTML = _ww331SelMode ? "✕ Выбор" : WW28_ICONS.check + " Выбрать"; sb.classList.toggle("btn-primary", _ww331SelMode); }
   const q = document.getElementById("ops-q");
   if (q && !document.getElementById("ww331-opsmic")) {
-    q.insertAdjacentHTML("afterend", `<button id="ww331-opsmic" class="ww331-mic" title="Голосовой поиск" onclick="ww331Voice('ops-q',renderOps,this)">🎤</button>`);
+    q.insertAdjacentHTML("afterend", `<button id="ww331-opsmic" class="ww331-mic" title="Голосовой поиск" onclick="ww331Voice('ops-q',renderOps,this)">${WW28_ICONS.mic}</button>`);
   }
   if (_ww331SelMode && !isObserver()) {
     document.querySelectorAll("#ops-list [data-sid]").forEach((el) => {
@@ -11116,7 +11021,7 @@ async function ww331BulkDelete() {
   if (isObserver()) return;
   const rows = wwSelectedWithTransfers(_ww331Sel);
   const n = rows.length; if (!n) return;
-  if (!await wwConfirm(`Будет удалено операций: ${n}. Действие можно отменить кнопкой ↩ или Ctrl+Z.`, { title: "Удалить выбранные?", okText: "Удалить", danger: true })) return;
+  if (!await wwConfirm(`Будет удалено операций: ${n}. Действие можно отменить кнопкой «Отменить» или Ctrl+Z.`, { title: "Удалить выбранные?", okText: "Удалить", danger: true })) return;
   const removed = new Set(wwSelectedWithTransfers(_ww331Sel));
   S.transactions = S.transactions.filter(t => !removed.has(t));
   _ww331Sel.clear(); save(); render(activePage()); toast("Удалено операций: " + n);
@@ -11124,7 +11029,7 @@ async function ww331BulkDelete() {
 function ww331BulkCat() {
   if (isObserver() || !_ww331Sel.size) return;
   showModal(`<div class="mhead"><h3>Категория для ${_ww331Sel.size} операций</h3><button class="x" onclick="closeModal()">✕</button></div>
-    <div class="fg"><label>Новая категория</label><select id="ww331-bulkcat">${S.categories.map((c) => `<option value="${c.id}">${c.icon} ${esc(c.name)} (${c.type === "income" ? "доход" : "расход"})</option>`).join("")}</select></div>
+    <div class="fg"><label>Новая категория</label><select id="ww331-bulkcat">${S.categories.map((c) => `<option value="${c.id}"> ${esc(c.name)} (${c.type === "income" ? "доход" : "расход"})</option>`).join("")}</select></div>
     <button class="btn btn-primary" style="width:100%" onclick="ww331BulkCatApply()">Применить</button>`);
 }
 function ww331BulkCatApply() {
@@ -11219,7 +11124,7 @@ const WW331_KEYS = [
 ];
 const WW331_PAGES = ["dashboard", "ops", "budgets", "goals", "credits", "calendar", "planner", "analytics", "settings"];
 function ww331Hotkeys() {
-  showModal(`<div class="mhead"><h3>⌨ Горячие клавиши</h3><button class="x" onclick="closeModal()">✕</button></div>
+  showModal(`<div class="mhead"><h3>${WW28_ICONS.keyboard} Горячие клавиши</h3><button class="x" onclick="closeModal()">✕</button></div>
     ${WW331_KEYS.map(([k, d]) => `<div class="row"><div class="rmain"><div class="rt">${esc(d)}</div></div><span class="ww331-kbd">${esc(k)}</span></div>`).join("")}
     <div class="sub" style="margin-top:12px">Разделы по цифрам: 1 дашборд · 2 операции · 3 бюджеты · 4 цели · 5 кредиты · 6 календарь · 7 планировщик · 8 аналитика · 9 настройки</div>`);
 }
@@ -11378,11 +11283,11 @@ function ww331VoiceTx() {
   const bar = document.createElement("div");
   bar.className = "ww331-bar"; bar.id = "ww331-bar";
   bar.innerHTML = `
-    <button class="ww331-bbtn" id="ww331-notif" title="Уведомления (B)" onclick="ww331OpenNotifs()">🔔<span class="ww331-badge" id="ww331-badge" style="display:none">0</span></button>
-    <button class="ww331-bbtn" id="ww331-undo" title="Отменить (Ctrl+Z)" onclick="wwUndo()">↩</button>
-    <button class="ww331-bbtn" id="ww331-redo" title="Повторить (Ctrl+Shift+Z)" onclick="wwRedo()">↪</button>
+    <button class="ww331-bbtn" id="ww331-notif" title="Уведомления (B)" onclick="ww331OpenNotifs()">${WW28_ICONS.bell}<span class="ww331-badge" id="ww331-badge" style="display:none">0</span></button>
+    <button class="ww331-bbtn" id="ww331-undo" title="Отменить (Ctrl+Z)" onclick="wwUndo()">${WW28_ICONS.undo2}</button>
+    <button class="ww331-bbtn" id="ww331-redo" title="Повторить (Ctrl+Shift+Z)" onclick="wwRedo()">${WW28_ICONS.redo2}</button>
     <button class="ww331-bbtn" title="История изменений (H)" onclick="ww331OpenLog()"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.9-6.4"/><path d="M3.2 4.2v4.2h4.2"/><path d="M12 8.2V12l2.9 1.9"/></svg></button>
-    <button class="ww331-bbtn" title="Горячие клавиши (?)" onclick="ww331Hotkeys()">⌨</button>`;
+    <button class="ww331-bbtn" title="Горячие клавиши (?)" onclick="ww331Hotkeys()">${WW28_ICONS.keyboard}</button>`;
   document.body.appendChild(bar);
 })();
 function ww331Refresh() {
@@ -11413,7 +11318,7 @@ openTxModal = function () {
     }
     const note = document.getElementById("tx-note");
     if (note && !document.getElementById("ww331-notemic")) {
-      note.insertAdjacentHTML("afterend", `<button id="ww331-notemic" class="ww331-mic" title="Продиктовать комментарий" onclick="ww331Voice('tx-note',null,this)">🎤</button>`);
+      note.insertAdjacentHTML("afterend", `<button id="ww331-notemic" class="ww331-mic" title="Продиктовать комментарий" onclick="ww331Voice('tx-note',null,this)">${WW28_ICONS.mic}</button>`);
     }
   } catch (e) {}
 };
@@ -11424,15 +11329,15 @@ wwOnSettings("v3.31: журнал, уведомления и календарь"
     let card = document.getElementById("ww331-card");
     if (!card) { card = document.createElement("div"); card.className = "card"; card.id = "ww331-card"; card.style.marginTop = "14px"; page.appendChild(card); }
     const unread = ww331UnreadCount();
-    card.innerHTML = `<h2>🧰 Журнал, уведомления и календарь</h2>
+    card.innerHTML = `<h2>${WW28_ICONS.tool} Журнал, уведомления и календарь</h2>
       <div class="sub" style="margin:-6px 0 12px">Блок «как в CRM»: история правок, единый центр уведомлений, экспорт платежей в Google/Apple Calendar и голосовой ввод.</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <button class="btn btn-ghost" onclick="ww331OpenLog()">🕘 История изменений (${S.audit.length})</button>
-        <button class="btn btn-ghost" onclick="ww331OpenNotifs()">🔔 Центр уведомлений${unread ? " · " + unread : ""}</button>
-        <button class="btn btn-ghost" onclick="ww331TagReport()">🏷️ Отчёт по меткам</button>
-        <button class="btn btn-ghost" onclick="ww331ExportIcs()">📅 Экспорт платежей в календарь (.ics)</button>
-        <button class="btn btn-ghost" onclick="ww331Hotkeys()">⌨ Горячие клавиши</button>
-        <button class="btn btn-ghost" onclick="ww331VoiceTx()">🎤 Голосом добавить операцию</button>
+        <button class="btn btn-ghost" onclick="ww331OpenLog()">${WW28_ICONS.history} История изменений (${S.audit.length})</button>
+        <button class="btn btn-ghost" onclick="ww331OpenNotifs()">${WW28_ICONS.bell} Центр уведомлений${unread ? " · " + unread : ""}</button>
+        <button class="btn btn-ghost" onclick="ww331TagReport()">${WW28_ICONS.tag} Отчёт по меткам</button>
+        <button class="btn btn-ghost" onclick="ww331ExportIcs()">${WW28_ICONS.calendar} Экспорт платежей в календарь (.ics)</button>
+        <button class="btn btn-ghost" onclick="ww331Hotkeys()">${WW28_ICONS.keyboard} Горячие клавиши</button>
+        <button class="btn btn-ghost" onclick="ww331VoiceTx()">${WW28_ICONS.mic} Голосом добавить операцию</button>
       </div>
       <div class="sub" style="margin-top:10px">Голосовой ввод: ${ww331SpeechOk() ? "поддерживается этим браузером" : "не поддерживается — нужен Safari или Chrome"}.</div>`;
 });
@@ -11445,7 +11350,7 @@ renderReminders = function () {
     const el = document.getElementById("dash-reminders");
     if (!el || el.style.display === "none") { ww331Refresh(); return; }
     if (!el.querySelector("#ww331-remlink")) {
-      el.insertAdjacentHTML("beforeend", `<button id="ww331-remlink" class="btn btn-ghost btn-sm" style="align-self:flex-start;margin-top:4px" onclick="ww331OpenNotifs()">🔔 Все уведомления</button>`);
+      el.insertAdjacentHTML("beforeend", `<button id="ww331-remlink" class="btn btn-ghost btn-sm" style="align-self:flex-start;margin-top:4px" onclick="ww331OpenNotifs()">${WW28_ICONS.bell} Все уведомления</button>`);
     }
   } catch (e) {}
   ww331Refresh();
@@ -12171,7 +12076,7 @@ function ww40RenderOrderCard() {
   var names = {};
   WW40_SECTIONS.forEach(function (s) { names[s[0]] = s[1]; });
   var o = ww40Order();
-  card.innerHTML = "<h2>↕️ Порядок разделов</h2>" +
+  card.innerHTML = "<h2>" + WW28_ICONS.arrowdownup + " Порядок разделов</h2>" +
     '<div class="sub" style="margin:-4px 0 10px">Перетащите за точки или воспользуйтесь стрелками. Порядок применится и к меню слева, и к нижней панели на телефоне.</div>' +
     '<div id="ww40-order-list">' + o.map(function (k, idx) {
       return '<div class="row" data-sid="' + k + '"><div class="rmain"><div class="rt">' + esc(names[k] || k) + "</div>" +
@@ -12488,7 +12393,7 @@ function renderNotes() {
   }
 
   var vb = document.getElementById("note-view");
-  if (vb) vb.textContent = grid ? "☰ Списком" : "▦ Галереей";
+  if (vb) vb.innerHTML = grid ? WW28_ICONS.list + " Списком" : WW28_ICONS.layoutgrid + " Галереей";
 
   var list = all.filter(function (n) {
     if (folder === "trash") { if (!n.trashed) return false; }
@@ -12527,7 +12432,7 @@ function renderNotes() {
           '<div class="ic">' + WW41_NOTE_ICON + "</div>" +
           '<div class="rmain"><div class="rt">' + esc(ww41Title(n)) + "</div>" +
           '<div class="rs">Удалена ' + ww41Date(n.trashed) + "</div></div>" +
-          '<button class="btn btn-ghost btn-sm" onclick="ww41Restore(\'' + n.id + '\')" title="Восстановить">↩</button>' +
+          '<button class="btn btn-ghost btn-sm" onclick="ww41Restore(\'' + n.id + '\')" title="Восстановить">' + WW28_ICONS.undo2 + '</button>' +
           '<button class="btn btn-ghost btn-sm" onclick="ww41DeleteForever(\'' + n.id + '\')" title="Удалить навсегда">' + WWI.trash + "</button></div>";
       }).join("");
     return;
@@ -12538,11 +12443,11 @@ function renderNotes() {
     listEl.innerHTML = '<div id="ww41-grid">' + list.map(function (n) {
       var ch = ww41Checks(n);
       return '<div class="ww41-card" onclick="ww41Open(\'' + n.id + '\')">' +
-        (n.pinned ? '<span class="ww41-pin">📌</span>' : "") +
+        (n.pinned ? '<span class="ww41-pin">' + WW28_ICONS.pin + '</span>' : "") +
         '<div class="t">' + esc(ww41Title(n)) + "</div>" +
         '<div class="s">' + esc(ww41Snippet(n) || "Нет текста") + "</div>" +
         '<div class="d"><span>' + ww41Date(n.updated) + "</span>" +
-        (ch.all ? "<span>☑︎ " + ch.done + "/" + ch.all + "</span>" : "") +
+        (ch.all ? "<span>" + WW28_ICONS.check + " " + ch.done + "/" + ch.all + "</span>" : "") +
         (folder === "all" ? '<span class="tag">' + esc(n.folder || WW41_DEF_FOLDER) + "</span>" : "") +
         "</div></div>";
     }).join("") + "</div>";
@@ -12554,12 +12459,12 @@ function renderNotes() {
     var ch = ww41Checks(n);
     return '<div class="row" data-sid="' + n.id + '" onclick="ww41Open(\'' + n.id + '\')" style="cursor:pointer">' +
       '<div class="ic">' + WW41_NOTE_ICON + "</div>" +
-      '<div class="rmain"><div class="rt">' + (n.pinned ? "📌 " : "") + esc(ww41Title(n)) + "</div>" +
+      '<div class="rmain"><div class="rt">' + (n.pinned ? WW28_ICONS.pin + " " : "") + esc(ww41Title(n)) + "</div>" +
       '<div class="rs">' + ww41Date(n.updated) +
-      (ch.all ? " · ☑︎ " + ch.done + "/" + ch.all : "") +
+      (ch.all ? " · " + WW28_ICONS.check + " " + ch.done + "/" + ch.all : "") +
       (folder === "all" ? ' · <span class="tag">' + esc(n.folder || WW41_DEF_FOLDER) + "</span>" : "") +
       (ww41Snippet(n) ? " · " + esc(ww41Snippet(n).slice(0, 70)) : "") + "</div></div>" +
-      '<button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();ww41Pin(\'' + n.id + '\')" title="' + (n.pinned ? "Открепить" : "Закрепить") + '">' + (n.pinned ? "📌" : "📍") + "</button>" +
+      '<button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();ww41Pin(\'' + n.id + '\')" title="' + (n.pinned ? "Открепить" : "Закрепить") + '">' + (n.pinned ? WW28_ICONS.pin : WW28_ICONS.pinoff) + "</button>" +
       '<button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();ww41Open(\'' + n.id + '\')" title="Открыть">' + WWI.pencil + "</button>" +
       '<button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();ww41Delete(\'' + n.id + '\')" title="Удалить">' + WWI.trash + "</button></div>";
   }).join("");
@@ -12642,8 +12547,8 @@ function ww41Open(id) {
     '<button onclick="ww41Fmt(\'b\')" title="Жирный"><b>Ж</b></button>' +
     '<button onclick="ww41Fmt(\'i\')" title="Курсив"><i>К</i></button>' +
     '<button onclick="ww41Fmt(\'list\')" title="Список">• Список</button>' +
-    '<button onclick="ww41Fmt(\'check\')" title="Чек-лист">☑︎ Чек-лист</button>' +
-    '<button onclick="ww41Pin(\'' + id + '\',1)" id="ww41-pin-btn">' + (n.pinned ? "📌 Закреплена" : "📍 Закрепить") + "</button>" +
+    '<button onclick="ww41Fmt(\'check\')" title="Чек-лист">' + WW28_ICONS.check + ' Чек-лист</button>' +
+    '<button onclick="ww41Pin(\'' + id + '\',1)" id="ww41-pin-btn">' + (n.pinned ? WW28_ICONS.pin + " Закреплена" : WW28_ICONS.pinoff + " Закрепить") + "</button>" +
     '<button onclick="ww41Copy(\'' + id + '\')" title="Скопировать текст">⧉ Копировать</button>' +
     '<span class="ww41-saved" id="ww41-saved">' + ww41Date(n.updated) + "</span></div>" +
     '<div class="fg"><textarea id="ww41-body" placeholder="Первая строка станет заголовком..." oninput="ww41Type()">' + esc(n.body || "") + "</textarea></div>" +
@@ -12769,7 +12674,7 @@ function ww41Pin(id, fromEditor) {
   save();
   if (fromEditor) {
     var b = document.getElementById("ww41-pin-btn");
-    if (b) b.innerHTML = n.pinned ? "📌 Закреплена" : "📍 Закрепить";
+    if (b) b.innerHTML = n.pinned ? WW28_ICONS.pin + " Закреплена" : WW28_ICONS.pinoff + " Закрепить";
   }
   try { renderNotes(); } catch (e) {}
   toast(n.pinned ? "Заметка закреплена" : "Заметка откреплена");
@@ -12874,7 +12779,7 @@ function ww41IncMenu(e, catId) {
   menu.className = "view-menu-pop";
   menu.dataset.id = catId;
   menu.innerHTML =
-    '<button class="view-menu-item" onclick="ww41EditIncome(\'' + catId + '\')">✎ Изменить сумму</button>' +
+    '<button class="view-menu-item" onclick="ww41EditIncome(\'' + catId + '\')">' + WW28_ICONS.pencil + ' Изменить сумму</button>' +
     '<button class="view-menu-item" onclick="ww41RenameIncome(\'' + catId + '\')">Aa Переименовать</button>';
   document.body.appendChild(menu);
   var r = e.currentTarget.getBoundingClientRect();
@@ -13265,7 +13170,7 @@ function wwReportSummaryLines(d) {
   /* ---------- сбор данных ---------- */
   function catName(cid) {
     var c = typeof cat === "function" ? cat(cid) : null;
-    return c ? (c.icon ? c.icon + " " : "") + c.name : "📌 Без категории";
+    return c ? c.name : "Без категории";
   }
   function collect(p) {
     var r = range(p), from = r.from, to = r.to, tdy = today();
@@ -13429,7 +13334,7 @@ function wwReportSummaryLines(d) {
     var per = d.from ? human(d.from) + " — " + human(d.to) : "за всё время";
     var dueRows = d.due.length
       ? d.due.map(function (x) {
-          return '<tr><td>' + fmtD(x.date) + '</td><td>' + (x.kind === "credit" ? "💳 " : "🔁 ") + esc2(x.name) + '<div class="mut sm">' + esc2(x.note) + '</div></td><td class="r">' + m(x.amount) + '</td></tr>';
+          return '<tr><td>' + fmtD(x.date) + '</td><td>' + (x.kind === "credit" ? WW28_ICONS.card + " " : WW28_ICONS.transfer + " ") + esc2(x.name) + '<div class="mut sm">' + esc2(x.note) + '</div></td><td class="r">' + m(x.amount) + '</td></tr>';
         }).join("")
       : '<tr><td colspan="3" class="mut">В этом периоде оплачивать больше нечего</td></tr>';
     var bigRows = d.biggest.length
@@ -13544,11 +13449,11 @@ function wwReportSummaryLines(d) {
     }).join("");
     var duePreview = d.due.slice(0, 5).map(function (x) {
       return '<div style="display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid var(--border)">' +
-        '<span>' + (x.kind === "credit" ? "💳 " : "🔁 ") + esc2(x.name) + ' <span class="sub">' + fmtD(x.date) + '</span></span>' +
+        '<span>' + (x.kind === "credit" ? WW28_ICONS.card + " " : WW28_ICONS.transfer + " ") + esc2(x.name) + ' <span class="sub">' + fmtD(x.date) + '</span></span>' +
         '<b style="white-space:nowrap">' + m(x.amount) + '</b></div>';
     }).join("") || '<div class="sub">Больше платить в этом периоде нечего.</div>';
 
-    showModal('<div class="mhead"><h3>📄 Финансовый отчёт</h3><button class="x" onclick="closeModal()">✕</button></div>' +
+    showModal('<div class="mhead"><h3>' + WW28_ICONS.doc + ' Финансовый отчёт</h3><button class="x" onclick="closeModal()">✕</button></div>' +
       '<div class="sub" style="margin:-6px 0 10px">Отчёт за выбранный период: доходы, сколько потрачено и сколько ещё предстоит оплатить. Период не влияет на дашборд.</div>' +
       '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">' + chips + '</div>' +
       '<div class="fg"><label>Свой период</label><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">' +
@@ -13567,7 +13472,7 @@ function wwReportSummaryLines(d) {
       '<div style="font-weight:600;margin-bottom:4px">Ближайшие платежи</div>' + duePreview +
       '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">' +
         '<button class="btn btn-primary" style="flex:1;min-width:180px" onclick="ww53DownloadPdf(this)">⬇ Скачать PDF</button>' +
-        '<button class="btn btn-ghost" onclick="ww43ToPdf()">🖨 Печать</button>' +
+        '<button class="btn btn-ghost" onclick="ww43ToPdf()">' + WW28_ICONS.printer + ' Печать</button>' +
         '<button class="btn btn-ghost" onclick="ww43ToHtml()">⬇ Файл HTML</button>' +
       '</div>' +
       '<div class="sub" style="margin-top:8px">«Скачать PDF» создаёт готовый электронный .pdf без окна печати. На iPhone выберите «Сохранить в Файлы» в системном меню.</div>');
@@ -13597,14 +13502,14 @@ function wwReportSummaryLines(d) {
       else page.appendChild(c);
     }
     var p = period(), d = collect(p);
-    c.innerHTML = '<h2>📄 Финансовый отчёт (PDF)</h2>' +
+    c.innerHTML = '<h2>' + WW28_ICONS.doc + ' Финансовый отчёт (PDF)</h2>' +
       '<div class="sub" style="margin:-6px 0 12px">Доходы, расходы и предстоящие платежи за период. По умолчанию — текущий месяц, период можно выбрать любой.</div>' +
       '<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px">' +
         '<div><div style="font-weight:600">' + esc2(label(p)) + '</div><div class="sub">' + esc2(rangeTxt(p)) + '</div></div>' +
         '<div class="sub" style="text-align:right">Доходы ' + m(d.inc) + '<br>Потрачено ' + m(d.exp) + '<br>К оплате ' + m(d.dueTotal) + '</div>' +
       '</div>' +
       '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
-        '<button class="btn btn-primary" onclick="ww43Open()">📄 Сформировать отчёт</button>' +
+        '<button class="btn btn-primary" onclick="ww43Open()">' + WW28_ICONS.doc + ' Сформировать отчёт</button>' +
         '<button class="btn btn-ghost" onclick="ww53DownloadPdf(this)">⬇ Скачать PDF</button>' +
       '</div>';
   }
@@ -13777,7 +13682,7 @@ function wwReportSummaryLines(d) {
       });
       var cp = (S.credits || []).filter(function (c) { return c.status === "active"; })
         .reduce(function (s, c) { return s + currentPayment(c).amount; }, 0);
-      if (cp) { data["Платежи по кредитам"] = cp; icons["Платежи по кредитам"] = WWI.bank; }
+      if (cp) { data["Платежи по кредитам"] = cp; icons["Платежи по кредитам"] = "🏦"; }
     }
     var entries = Object.entries(data).sort(function (a, b) { return b[1] - a[1]; }).slice(0, 8);
     var total = entries.reduce(function (s, e) { return s + e[1]; }, 0);
@@ -14426,7 +14331,7 @@ window.ww50DataSignature = ww50DataSignature;
 
   function mm(v) { return typeof money === "function" ? money(v) : new Intl.NumberFormat("ru-RU").format(Math.round(v || 0)) + " ₽"; }
   function humanIso(s) { if (!s) return ""; var a = s.split("-"); return a[2] + "." + a[1] + "." + a[0]; }
-  function catLabel(id) { try { var c = cat(id); return c ? (c.icon ? c.icon + " " : "") + c.name : "Без категории"; } catch (e) { return "Без категории"; } }
+  function catLabel(id) { try { var c = cat(id); return c ? c.name : "Без категории"; } catch (e) { return "Без категории"; } }
   function pdfFileName(p) { var r = ww43Range(p); return "WiseWallet-financial-report-" + (r.from ? r.from + "_" + r.to : "all-time") + ".pdf"; }
 
   function makeCanvases(p) {
@@ -14862,7 +14767,7 @@ window.ww50DataSignature = ww50DataSignature;
     menu.className = "view-menu-pop";
     menu.dataset.id = catId;
     menu.innerHTML =
-      '<button class="view-menu-item" onclick="ww55EditExpense(\'' + catId + '\')">✎ Изменить сумму</button>' +
+      '<button class="view-menu-item" onclick="ww55EditExpense(\'' + catId + '\')">' + WW28_ICONS.pencil + ' Изменить сумму</button>' +
       '<button class="view-menu-item" onclick="ww55RenameExpense(\'' + catId + '\')">Aa Переименовать</button>';
     document.body.appendChild(menu);
     var r = e.currentTarget.getBoundingClientRect();
@@ -15721,7 +15626,7 @@ window.ww50DataSignature = ww50DataSignature;
       try { if (typeof S !== 'undefined' && S) return S; } catch (e) {}
       return window.S || {};
     })();
-    function catName(id) { var c = has('cat') ? window.cat(id) : null; return c ? (c.icon ? c.icon + ' ' : '') + c.name : ''; }
+    function catName(id) { var c = has('cat') ? window.cat(id) : null; return c ? c.name : ''; }
     function accName(id) { var a = has('acc') ? window.acc(id) : null; return a ? a.name : ''; }
 
     (S2.transactions || []).forEach(function (t) {
@@ -15858,7 +15763,7 @@ window.ww50DataSignature = ww50DataSignature;
     ov = document.createElement('div');
     ov.id = 'ww57-pal-ov';
     ov.innerHTML = '<div id="ww57-pal" role="dialog" aria-label="Глобальный поиск">' +
-      '<div class="p-top"><span class="mg">⌕</span>' +
+      '<div class="p-top"><span class="mg">' + WW28_ICONS.search + '</span>' +
       '<input id="ww57-q" type="search" autocomplete="off" placeholder="Поиск по операциям, заметкам, задачам, ссылкам…" aria-label="Запрос глобального поиска">' +
       '<span class="p-esc">Esc</span></div>' +
       '<div id="ww57-res"></div>' +
@@ -15915,7 +15820,7 @@ window.ww50DataSignature = ww50DataSignature;
     res.forEach(function (r, i) {
       if (r.kind !== lastKind) { html += '<div class="gh">' + esc2(r.kind) + '</div>'; lastKind = r.kind; }
       html += '<div class="it' + (i === 0 ? ' sel' : '') + '" data-i="' + i + '" role="button" tabindex="-1">' +
-        '<span class="ic">' + esc2(r.icon || '') + '</span>' +
+        '<span class="ic">' + ww28Icon(r.icon,r.name) + '</span>' +
         '<span class="tx"><span class="t1">' + esc2(r.t1) + '</span>' +
         (r.t2 ? '<span class="t2">' + esc2(r.t2) + '</span>' : '') + '</span>' +
         (r.am ? '<span class="am">' + esc2(r.am) + '</span>' : '') + '</div>';
@@ -15992,7 +15897,7 @@ window.ww50DataSignature = ww50DataSignature;
     b.type = 'button';
     b.title = 'Поиск по всему приложению (Ctrl+K)';
     b.setAttribute('aria-label', 'Поиск по всему приложению');
-    b.innerHTML = '⌕';
+    b.innerHTML = WW28_ICONS.search;
     b.addEventListener('click', function (e) { e.stopPropagation(); openPal(); });
     bell.parentNode.insertBefore(b, bell);
   }
@@ -16143,7 +16048,7 @@ window.ww50DataSignature = ww50DataSignature;
     var when = whenLabel(t);
     var who = whoLabel(t.who);
     var trash = 'Удалить';
-    try { if (window.WWI && WWI.trash) trash = WWI.trash; } catch (e) {}
+    try { if (WWI.trash) trash = WWI.trash; } catch (e) {}
     return '<div class="task-card ww58-card" data-ww58="' + esc2(t.id) + '" draggable="true" ondragstart="taskDrag(event,\'' + esc2(t.id) + '\')">'
       + '<button class="task-check done ww58-check" data-ww58-act="restore" title="Вернуть в невыполненные">✓</button>'
       + '<div class="ww58-body">'
@@ -16153,7 +16058,7 @@ window.ww50DataSignature = ww50DataSignature;
       + (when ? '<span class="ww58-when">' + esc2(when) + '</span>' : '')
       + '</div></div>'
       + '<div class="ww58-acts">'
-      + '<button class="btn btn-ghost btn-sm ww58-btn" data-ww58-act="restore" title="Вернуть в невыполненные">↺</button>'
+      + '<button class="btn btn-ghost btn-sm ww58-btn" data-ww58-act="restore" title="Вернуть в невыполненные">' + WW28_ICONS.history + '</button>'
       + '<button class="btn btn-ghost btn-sm ww58-btn" data-ww58-act="del" title="Удалить">' + trash + '</button>'
       + '</div></div>';
   }
@@ -16234,13 +16139,13 @@ window.ww50DataSignature = ww50DataSignature;
     if (cnt) cnt.textContent = String(list.length);
     var add = col.querySelector('.kb-add');
     if (add) {
-      add.textContent = '🧹 Очистить выполненные';
+      add.innerHTML = WW28_ICONS.brush + ' Очистить выполненные';
       add.setAttribute('onclick', 'ww58ClearDone()');
       add.disabled = !list.length;
       if (!col.querySelector('.ww58-restore-all')) {
         var b = document.createElement('button');
         b.className = 'btn btn-ghost btn-sm ww58-restore-all';
-        b.textContent = '↺ Вернуть всё в работу';
+        b.innerHTML = WW28_ICONS.history + ' Вернуть всё в работу';
         b.setAttribute('onclick', 'ww58RestoreAll()');
         add.parentNode.insertBefore(b, add);
       }
@@ -16468,7 +16373,7 @@ window.ww50DataSignature = ww50DataSignature;
     var ty = typeOf(t), rep = repOf(t);
     var who = t ? t.who : 'me';
     var prio = t ? t.prio : 'mid';
-    var whoOpts = [['me', '👤 Я'], ['wife', '👩 Жена'], ['both', '👥 Вместе']];
+    var whoOpts = [['me', 'Я'], ['wife', 'Жена'], ['both', 'Вместе']];
     var h = [];
     h.push('<div class="mhead"><h3>' + (t ? 'Задача' : 'Новая задача') + '</h3><button class="x" onclick="closeModal()">✕</button></div>');
     h.push('<div class="fg-row">');
@@ -16492,7 +16397,7 @@ window.ww50DataSignature = ww50DataSignature;
     }).join('') + '</div></div>');
     h.push('<div class="fg"><label for="ww60-note">Заметка</label><textarea id="ww60-note" class="ww60-note-box" placeholder="Подробное описание, детали, ссылки…">' + esc2(t && t.note ? t.note : '') + '</textarea></div>');
     h.push('<div style="display:flex;gap:10px"><button class="btn btn-primary" style="flex:1" onclick="saveTask(\'' + (t ? t.id : '') + '\')">Сохранить</button>' + (t ? '<button class="btn btn-danger" onclick="delTask(\'' + t.id + '\')">Удалить</button>' : '') + '</div>');
-    if (t) h.push('<button class="btn btn-ghost ww60-ics" onclick="ww60TaskIcs(\'' + t.id + '\')">📅 Добавить в календарь iPhone (.ics)</button>');
+    if (t) h.push('<button class="btn btn-ghost ww60-ics" onclick="ww60TaskIcs(\'' + t.id + '\')">' + WW28_ICONS.calendar + ' Добавить в календарь iPhone (.ics)</button>');
     return h.join('\n');
   }
 
@@ -16705,7 +16610,7 @@ window.ww50DataSignature = ww50DataSignature;
     if (!pay || pay.parentElement.querySelector('.ww60-exp')) return;
     var b = document.createElement('button');
     b.className = 'btn btn-ghost ww60-exp';
-    b.textContent = '📅 Экспорт задач планировщика (.ics)';
+    b.innerHTML = WW28_ICONS.calendar + ' Экспорт задач планировщика (.ics)';
     b.onclick = function () { exportTasks(); };
     pay.parentElement.insertBefore(b, pay.nextSibling);
   }
@@ -17270,7 +17175,7 @@ window.ww50DataSignature = ww50DataSignature;
   function e(v) { return (typeof esc === "function") ? esc(String(v == null ? "" : v)) : String(v == null ? "" : v); }
   function icon(ic, nm) {
     try { if (typeof ww28Icon === "function") return ww28Icon(ic, nm); } catch (err) {}
-    return e(ic || "💵");
+    return WW28_ICONS.banknote;
   }
 
   /* ---------- данные: ровно те же источники, что у дашборда ---------- */
@@ -17352,7 +17257,7 @@ window.ww50DataSignature = ww50DataSignature;
   }
 
   function catsHtml(d) {
-    if (!d.cats.length) return '<div class="empty"><div class="big">💵</div>Доходов за этот период нет</div>';
+    if (!d.cats.length) return '<div class="empty"><div class="big">' + WW28_ICONS.banknote + '</div>Доходов за этот период нет</div>';
     return '<div class="ww63-catwrap">' + d.cats.map(function (c) {
       var share = d.fact ? Math.round((c.sum / d.fact) * 100) : 0;
       return '<div class="ww63-catrow" data-cat="' + e(c.name) + '">' +
@@ -17408,7 +17313,7 @@ window.ww50DataSignature = ww50DataSignature;
            названию ни пикселя (замер: 0 px при 360–430 px). Прячем их за одну
            «⋮», как в списке операций. На десктопе всё как было. */
         '<span class="ww404-acts">' +
-        '<button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();openRecurModal(\'' + r.id + '\')" title="Изменить" aria-label="Изменить шаблон — повлияет на все месяцы">' + (window.WWI ? WWI.pencil : "✎") + '</button>' +
+        '<button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();openRecurModal(\'' + r.id + '\')" title="Изменить" aria-label="Изменить шаблон — повлияет на все месяцы">' + (WWI.pencil) + '</button>' +
         '<button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();delRecur(\'' + r.id + '\')" title="Удалить">✕</button>' +
         '</span>' +
         '<button class="btn btn-ghost btn-sm ww404-more" onclick="event.stopPropagation();ww408RecurMenu(\'' + r.id + '\')" title="Действия" aria-label="Действия с регулярным доходом">⋮</button>' +
@@ -17425,7 +17330,7 @@ window.ww50DataSignature = ww50DataSignature;
   }
 
   function txHtml(d) {
-    if (!d.tx.length) return '<div class="empty"><div class="big">👋</div>Доходов в этом периоде нет</div>';
+    if (!d.tx.length) return '<div class="empty"><div class="big">' + WW28_ICONS.inbox + '</div>Доходов в этом периоде нет</div>';
     var rows = d.tx.slice().sort(function (a, b) {
       return b.date.localeCompare(a.date) || (b.createdAt || 0) - (a.createdAt || 0);
     });
@@ -17675,7 +17580,7 @@ window.ww50DataSignature = ww50DataSignature;
   function fieldHtml(cur) {
     return '<div class="fg" id="ww64-fg"><label for="ww64-sphere">Чего касается</label>' +
       '<select id="ww64-sphere">' + SPHERES.map(function (s) {
-        return '<option value="' + s[0] + '"' + (cur === s[0] ? ' selected' : '') + '>' + s[2] + ' ' + s[1] + '</option>';
+        return '<option value="' + s[0] + '"' + (cur === s[0] ? ' selected' : '') + '>' + s[1] + '</option>';
       }).join("") + '</select>' +
       '<div class="ww64-hint">сфера задачи — по ней можно фильтровать список</div></div>';
   }
@@ -17782,7 +17687,7 @@ window.ww50DataSignature = ww50DataSignature;
         var sph = sphereOf(t);
         if (!sph || html.indexOf("ww64-sph-chip") !== -1) return html;
         var chip = '<span class="tchip ww64-sph-chip" title="Касается: ' + esc2(LABEL[sph]) + '">' +
-          ICON[sph] + '<span>' + esc2(LABEL[sph]) + '</span></span>';
+          ww28Icon(ICON[sph]) + '<span>' + esc2(LABEL[sph]) + '</span></span>';
         return html.replace(/(<div class="task-meta">)/, '$1' + chip);
       } catch (e) {}
       return html;
@@ -17818,7 +17723,7 @@ window.ww50DataSignature = ww50DataSignature;
     bar.innerHTML = items.map(function (s) {
       var n = s[0] === "all" ? "" : ' <span style="opacity:.65">' + c[s[0]] + '</span>';
       return '<button class="chip' + (cur === s[0] ? " active" : "") + '" data-sph="' + s[0] + '" onclick="ww64Filter(\'' + s[0] + '\')">' +
-        (s[2] ? s[2] + " " : "") + s[1] + n + '</button>';
+        (s[2] ? ww28Icon(s[2]) + " " : "") + s[1] + n + '</button>';
     }).join("");
     bar.style.display = items.length > 1 ? "flex" : "none";
   }

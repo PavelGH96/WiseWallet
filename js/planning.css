@@ -102,3 +102,25 @@
   .main .ww44-bar .ww31-navm{min-height:36px;min-width:40px}
 }
 @media(prefers-reduced-motion:reduce){.wf *{transition:none!important}}
+
+/* Единый контур для значков, цвет суммы остаётся смысловым. */
+.wwi{pointer-events:none}
+.coin:is(.inc,.cat,.acc):not(.add) .disc{color:var(--text);background:var(--card)}
+.coin:is(.inc,.cat,.acc):not(.add,.ww26-sel,.drop-target,.dragging) .disc{
+  border:1px solid var(--border);box-shadow:0 3px 9px rgba(15,23,42,.07)
+}
+.row .ic .wwi,.ww331-ic .wwi,#page-settings .set-icon .wwi,.ww331-bbtn .wwi,.ww331-mic .wwi{width:20px;height:20px}
+.ww-picker summary,.ww-picker button{
+  display:flex;align-items:center;justify-content:center;
+  background:var(--card);color:var(--text);border:1px solid var(--border);
+  border-radius:50%;width:44px;height:44px;padding:0;cursor:pointer;font-size:21px
+}
+.ww-picker summary::-webkit-details-marker{display:none}
+.ww-picker summary{width:68px;border-radius:22px;gap:9px}
+.ww-picker summary::after{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg) translateY(-2px)}
+.ww-picker[open] summary,.ww-picker button:is(:hover,:focus-visible){border-color:var(--accent);color:var(--accent)}
+.ww-picker[open] div{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:6px;margin-top:10px;max-height:38vh;overflow:auto;padding:3px}
+.fg-row:has(.ww-picker[open]){flex-wrap:wrap}
+.fg-row .fg:has(.ww-picker[open]){min-width:100%}
+.rail-item svg,.bn-item svg,.ww40-tab svg{stroke-width:1.7}
+.btn .wwi{width:1.15em;height:1.15em}
