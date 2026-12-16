@@ -1,0 +1,55 @@
+"use strict";
+const { chromium } = require("playwright");
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const fs = require("node:fs");
+const url = "http://wise.test/index.html";
+async function run() {
+  const executablePath = process.env.WW_CHROME || ["/usr/bin/google-chrome", "/usr/bin/chromium"].find(p => fs.existsSync(p));
+  const browser = await chromium.launch({ executablePath });
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    const errors = [];
+    page.on("pageerror", e => errors.push(e.message));
+    await page.route("**/*", r => r.request().url() === url
+      ? r.fulfill({ path: path.join(__dirname, "..", "index.html") }) : r.abort());
+    await page.addInitScript(() => {
+      localStorage.setItem("ww_session_v2", JSON.stringify({ access_token: "test", refresh_token: "test",
+        expires_at: Date.now() + 9e8, user_id: "11111111-1111-1111-1111-111111111111", email: "test@example.com" }));
+      Object.defineProperty(navigator, "onLine", { get: () => false });
+    });
+    await require("./assets")(page);
+    await page.goto(url);
+    await page.waitForTimeout(1000);
+    await page.evaluate(()=>{
+      const now = todayStr(), ym = now.slice(0,7);
+      S.accounts[0].balance0=10000;
+      S.transactions=[{id:"sample",date:now,type:"expense",amount:250,accountId:S.accounts[0].id,categoryId:"c_byt",whose:"family",tags:[]}];
+      S.recurring=[{id:"rent",amount:900,type:"expense",categoryId:"c_ku",name:"ЖКХ",day:1}];
+      S.posted={["rent:"+ym]:300};
+      nav("dashboard");
+    });
+    assert.equal(await page.evaluate(()=>WalletPlan.forecast().events[0].amount),-600);
+    const click = k=>page.locator('[data-plan="'+k+'"]:visible').first().click({timeout:3500});
+    await click("buy");
+    await page.fill("#wf-price","20000");
+    assert.match(await page.innerText("#wf-result"),/Не хватит/);
+    assert.equal(await page.evaluate(()=>S.transactions.length),1);
+    await page.evaluate(()=>closeModal());
+    await click("configure");
+    await page.fill("#wf-essential","25000");
+    await page.fill("#wf-savings","100000");
+    await page.uncheck("#wf-buy");
+    await click("store");
+    assert.match(await page.innerText("#wf-dash"),/4,0 из 6/);
+    assert.equal(await page.locator('#wf-dash [data-plan="buy"]').count(),0);
+    await page.evaluate(()=>nav("calendar"));
+    await click("calendar");
+    assert.match(await page.innerText("#modal"),/ЖКХ/);
+    await page.evaluate(()=>closeModal());
+    // Sections
+    assert.deepEqual(errors,[]);
+    console.log("Проверки финансового плана прошли");
+  } finally { await browser.close(); }
+}
+run().catch(e=>{ console.error(e); process.exitCode=1; });

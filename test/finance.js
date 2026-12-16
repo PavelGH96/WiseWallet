@@ -1,0 +1,21 @@
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const F = require("../js/finance");
+const data = { today:"2028-02-28", until:"2028-03-01", balance:950, reserve:100, spent:50,
+  events:[{date:"2028-03-01",amount:2000},{date:"2028-02-29",amount:-300}] };
+test("Лимит учитывает 29 февраля, резерв и уже потраченное ровно один раз",()=>{
+  const p = F.outlook(data);
+  assert.deepEqual([p.days,p.limit,p.left,p.low],[2,30000,25000,65000]);
+});
+test("Покупка выявляет дефицит до зарплаты, не меняя данные",()=>{
+  const p = F.outlook({...data,purchase:700});
+  assert.equal(p.gap.date,"2028-02-29");
+  assert.equal(p.left,0);
+  assert.equal(data.balance,950);
+  assert.equal(F.outlook({...data,balance:-1}).gap.date,data.today);
+});
+test("Списание до поступления в тот же день",()=>{
+  const p = F.outlook({...data,events:[...data.events,{date:data.until,amount:-1000}]});
+  assert.equal(p.low,-35000);
+});

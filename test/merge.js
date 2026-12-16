@@ -380,6 +380,7 @@ async function run() {
   const page = await ctx.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push("pageerror: " + e.message));
+  await require("./assets")(ctx);
   await page.goto(APP);
   await page.waitForTimeout(1200);
 

@@ -87,6 +87,7 @@ async function device(browser, name) {
   const page = await ctx.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(name + ": " + e.message));
+  await require("./assets")(ctx);
   await page.goto(APP);
   await page.waitForTimeout(1200);
   await page.evaluate(() => {

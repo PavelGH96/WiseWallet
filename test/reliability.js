@@ -19,6 +19,7 @@ async function run() {
         expires_at: Date.now() + 9e8, user_id: "11111111-1111-1111-1111-111111111111", email: "test@example.com" }));
       Object.defineProperty(navigator, "onLine", { get: () => false });
     });
+    await require("./assets")(page);
     await page.goto(url);
     await page.waitForTimeout(1000);
     const checks = await page.evaluate(async () => {

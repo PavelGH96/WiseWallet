@@ -84,12 +84,13 @@ async function run() {
     if (m.type() === "error" && !/ERR_FAILED|ERR_BLOCKED|Failed to load resource/.test(t)) errors.push("console: " + t.slice(0, 200));
   });
 
+  await require("./assets")(ctx);
   await page.goto(APP);
   await page.waitForTimeout(1200);
 
   console.log("\nЗагрузка приложения");
   eq("страница грузится без ошибок в консоли", errors.join(" | "), "");
-  eq("версия проставлена", await page.evaluate(() => (typeof WW_VERSION === "string" ? WW_VERSION : null)), "4.47.1");
+  eq("версия проставлена", await page.evaluate(() => (typeof WW_VERSION === "string" ? WW_VERSION : null)), "4.48");
 
   console.log("\nСтартовый набор не содержит чужих данных");
   const fresh = await page.evaluate(() => {

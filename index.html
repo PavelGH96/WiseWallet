@@ -1162,6 +1162,7 @@ body.observer .task-card,.observer .credit-card{cursor:default}
     </div>
     <div id="dash-reminders" style="display:none"></div>
     <div id="ww318-hero"></div>
+    <div class="card wf" id="wf-dash" hidden></div>
     <div class="section card coins-card" style="margin-top:0">
       <h2>Быстрый ввод<span style="display:flex;align-items:center;gap:8px"><span class="coins-hint">Доход → кошелёк · Кошелёк → расход</span><button type="button" id="ww26-done-btn" class="btn btn-ghost btn-sm" style="display:none" onclick="ww26ExitEditMode()">✓ Готово</button></span></h2>
       <div class="ww29-grid">
@@ -1246,6 +1247,7 @@ body.observer .task-card,.observer .credit-card{cursor:default}
   <!-- ================= CALENDAR ================= -->
   <section class="page" id="page-calendar">
     <div class="page-head"><h1>Календарь</h1></div>
+    <div id="wf-cal" class="wf"></div>
     <div class="cal-head">
       <span class="ww319-per"><button class="ww31-navm" onclick="calShift(-1)" title="Предыдущий месяц">◀</button><button class="ww319-pill cal-title" id="cal-title" onclick="ww319CalSheet()" title="Выбрать месяц"></button><button class="ww31-navm" onclick="calShift(1)" title="Следующий месяц">▶</button></span>
       <button class="btn btn-ghost btn-sm" onclick="calToday()">Сегодня</button>
@@ -1292,6 +1294,7 @@ body.observer .task-card,.observer .credit-card{cursor:default}
   <!-- ================= SETTINGS ================= -->
   <section class="page" id="page-settings">
     <div class="page-head"><h1>Настройки</h1></div>
+    <div id="wf-settings" class="wf"></div>
     <div class="grid grid-2">
       <div class="card"><h2>Тема</h2><div class="theme-grid" id="theme-grid"></div><div class="sub" style="margin:14px 0 8px;border-top:1px solid var(--border);padding-top:12px">Акцентный цвет — кнопки и активные элементы</div><div class="theme-grid" id="ww38-accent-grid"></div>
         <!-- v4.33: расположение меню переехало сюда из дашборда и верхней панели -->
@@ -1336,7 +1339,7 @@ body.observer .task-card,.observer .credit-card{cursor:default}
         <input type="file" id="import-file" accept=".json" style="display:none" onchange="importJson(this)">
         <input type="file" id="import-xlsx-file" accept=".xlsx,.xls" style="display:none" onchange="importXlsx(this)">
         <div class="sub" style="margin-top:10px" id="xlsx-status"></div>
-        <div class="sub" style="margin-top:4px">Данные хранятся локально на устройстве и работают офлайн. WiseWallet v<span id="ww-foot-ver">4.47.1</span></div>
+        <div class="sub" style="margin-top:4px">Данные хранятся локально на устройстве и работают офлайн. WiseWallet v<span id="ww-foot-ver">4.48</span></div>
       </div>
     </div>
   </section>
@@ -5013,7 +5016,7 @@ function ww318After() {
   try { ww319Sync(); } catch (e) {}
 }
 const _ww318Render = render;
-render = function (page) { _ww318Render(page); ww318After(); };
+render = function (page) { _ww318Render(page); ww318After(); window.WalletPlan?.refresh(); };
 function opsToday() { const el = document.getElementById("ops-month"); if (!el) return; el.value = todayStr().slice(0, 7); renderOps(); }
 function ww318CatFreq() {
   const f = {}; const now = Date.now(); const lim = 90 * 86400000;
@@ -7491,7 +7494,7 @@ ww2Notify();
 <script>
 "use strict";
 /* ===================== WiseWallet v2.1: раздел «Пароли» + бейдж версии ===================== */
-const WW_VERSION = "4.47.1";
+const WW_VERSION = "4.48";
 
 function ww21Migrate() { if (!Array.isArray(S.passwords)) S.passwords = []; }
 ww21Migrate();
@@ -17829,5 +17832,8 @@ window.ww50DataSignature = ww50DataSignature;
   setTimeout(boot, 1500);
 })();
 </script>
+<link rel="stylesheet" href="./js/planning.css?ww=4.48">
+<script src="./js/finance.js?ww=4.48"></script>
+<script src="./js/planning.js?ww=4.48"></script>
 </body>
 </html>

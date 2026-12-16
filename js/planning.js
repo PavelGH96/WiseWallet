@@ -1,0 +1,122 @@
+(() => {
+  "use strict";
+  const F = WalletFinance;
+  const rub = n => money(n / 100);
+  const dateText = d => d.split("-").reverse().join(".");
+  const id = key => document.getElementById(key);
+  const opts = () => S.settings.planning || {};
+  const button = (label, action) => `<button type="button" class="btn btn-ghost btn-sm" data-plan="${action}">${label}</button>`;
+  const line = (label, value, cls="") => `<div class="wf-line"><span>${label}</span><strong class="${cls}">${value}</strong></div>`;
+  const field = (key, label, value, placeholder="0") => `<label class="fg">${label}<input id="wf-${key}" inputmode="decimal" value="${esc(String(value ?? ""))}" placeholder="${placeholder}"></label>`;
+  const read = key => Number(id("wf-"+key).value.trim().replace(/\s/g,"").replace(",","."));
+  const valid = n => Number.isFinite(n) && n >= 0 && Number.isSafeInteger(Math.round(n*100));
+  const actions = {};
+  const features = {limit:"Лимит на сегодня", gap:"Предупреждения о нехватке", cushion:"Подушка безопасности", buy:"Проверка покупки"};
+  function modal(title, body) {
+    showModal(`<div class="mhead"><h3>${title}</h3><button class="x" aria-label="Закрыть" onclick="closeModal()">×</button></div><div class="wf">${body}</div>`);
+  }
+
+  function forecast() {
+    const today = todayStr(), month = today.slice(0,7), end = F.plus(today,89);
+    const events = [], active = new Set(S.accounts.filter(a=>accVisibleFor(a,month)).map(a=>a.id));
+    const add = (date, name, amount, kind) => {
+      if (date <= end && amount) events.push({date:date < today ? today : date, name, amount, kind});
+    };
+    let spent = 0;
+    for (const t of S.transactions) {
+      if (t.transfer || !active.has(t.accountId)) continue;
+      if (t.date === today && t.type === "expense") spent += +t.amount;
+      if (t.date > today) add(t.date, t.note || cat(t.categoryId)?.name || "Операция", t.type === "expense" ? -t.amount : +t.amount, "записано");
+    }
+    for (let ym = month; ym <= end.slice(0,7); ym = ymShift(ym,1)) {
+      const due = ww30Data(ym);
+      for (const r of [...due.exp, ...due.cr]) {
+        if (r.paid) continue;
+        const loan = r.kind === "credit" && S.credits.find(c=>c.id===r.id);
+        if (loan && loan.end && loan.end.slice(0,7)<ym) continue;
+        add(r.date, r.name, -Math.max(0,r.full-r.posted), r.date<today?"просрочено":"платёж");
+      }
+      for (const r of S.recurring) {
+        if (r.type !== "income" || S.skipped?.[r.id+":"+ym]) continue;
+        const date = ym+"-"+String(Math.min(+r.day||1,ww316DimOf(ym))).padStart(2,"0");
+        const amount = wwRecurIncomeAmount(r,ym);
+        // Просроченное поступление не считаем деньгами в наличии.
+        if (date > today && amount > 0) add(date,r.name,Math.max(0,amount-wwRecurEffectivePosted(r,ym)),"ожидается");
+      }
+    }
+    const income = events.filter(e=>e.amount>0).sort((a,b)=>a.date.localeCompare(b.date))[0];
+    const until = income?.date || ymShift(month,1)+"-01";
+    return {today, end, balance:balance(today), events, spent, until, income, reserve:+opts().reserve||0};
+  }
+
+  function timeline(data, plan) {
+    return `<p class="sub">С ${dateText(data.today)} по ${dateText(data.end)}. В один день сначала учитываются списания. Включены записанные будущие операции и остатки плановых платежей. Повседневные покупки не прогнозируются.</p>` +
+      line("На счетах сейчас",money(data.balance)) +
+      (plan.rows.map(r=>line(`<small>${dateText(r.date)} · ${r.kind}</small>${esc(r.name)}`,
+        `<small class="${r.change<0?"neg":"pos"}">${r.change>0?"+":""}${rub(r.change)}</small>${rub(r.after)}`,r.after<0?"neg":"")).join("") ||
+        '<p class="sub">На ближайшие 90 дней событий нет. Добавьте плановые платежи в «Доходы и расходы».</p>');
+  }
+  actions.calendar = () => {
+    const d = forecast();
+    modal("Движение денег · 90 дней",timeline(d,F.outlook(d)));
+  };
+  actions.buy = () => {
+    const d = forecast(), base = F.outlook(d);
+    modal("Могу ли я это купить?",field("price","Цена покупки, ₽","")+'<div id="wf-result" aria-live="polite"></div><p class="sub">Сценарий на 90 дней. Учитывается указанный резерв. Операция не создаётся.</p>');
+    id("wf-price").oninput = () => {
+      const price = read("price");
+      if (!valid(price) || !F.cents(price)) { id("wf-result").textContent="Введите сумму от 0,01 ₽"; return; }
+      const p = F.outlook({...d,purchase:price});
+      id("wf-result").innerHTML = `<p class="${p.low<F.cents(d.reserve)?"neg":"pos"}">${p.gap?"Не хватит денег "+dateText(p.gap.date):p.low<F.cents(d.reserve)?"Покупка затронет резерв":"По плану платежи и резерв обеспечены"}</p>` +
+        line("После покупки",rub(p.cash))+line("Минимальный остаток",rub(p.low))+line("На сегодня до покупки",rub(base.left))+line("На сегодня после",rub(p.left));
+    };
+    id("wf-price").focus();
+  };
+  actions.configure = () => {
+    const o = opts();
+    modal("Финансовый план", Object.entries(features).map(([k,label])=>`<label class="wf-switch"><input type="checkbox" id="wf-${k}" ${o[k]===false?"":"checked"}>${label}</label>`).join("")+
+      field("reserve","Неприкосновенный остаток на счетах, ₽",o.reserve)+
+      field("savings","Накопления для подушки, ₽",o.savings)+field("essential","Необходимые расходы в месяц, ₽",o.essential)+
+      field("months","Цель в месяцах",o.months||6)+
+      '<p class="sub">Накопления задаются вручную. Если они входят в баланс счетов, включите их в неприкосновенный остаток.</p><button class="btn btn-primary" data-plan="store">Сохранить</button>');
+  };
+  actions.store = () => {
+    if (isObserver()) return;
+    const o = {};
+    for (const k of Object.keys(features)) o[k]=id("wf-"+k).checked;
+    for (const k of ["reserve","savings","essential","months"]) {
+      const n = read(k);
+      if (!valid(n) || (k==="months" && (!Number.isInteger(n)||n<1||n>120))) { toast("Проверьте сумму и срок от 1 до 120 месяцев"); return; }
+      o[k]=F.cents(n)/100;
+    }
+    S.settings.planning=o;
+    save(); closeModal(); refresh();
+  };
+  function dashboard() {
+    const o = opts(), host=id("wf-dash");
+    host.hidden = ww316Ym() !== todayStr().slice(0,7) || !Object.keys(features).some(k=>o[k]!==false);
+    if (host.hidden) return;
+    const d = forecast(), p = F.outlook(d);
+    const horizon = d.income ? "До поступления "+dateText(d.until) : "До конца месяца · дата дохода неизвестна";
+    let html = "";
+    if (o.limit !== false) html += `<div class="wf-title"><div><small>Осталось на сегодня</small><b>${rub(p.left)}</b></div>${button("Настроить","configure")}</div>
+      <details><summary>${horizon}</summary>${line("Доступно на "+p.days+" дн.",rub(p.pool))}${line("Резерв",money(d.reserve))}${line("Лимит на день",rub(p.limit))}${line("Уже потрачено",rub(p.used))}
+      <p class="sub">К доступному остатку до поступления прибавляем расходы за сегодня, делим на число дней и вычитаем уже потраченное. Переводы не учитываем.</p></details>`;
+    if (o.gap !== false && p.gap) html += `<div class="wf-alert"><strong>Не хватит ${rub(-p.gap.after)} · ${dateText(p.gap.date)}</strong><div>${esc(p.gap.name)}</div><small>Минимум за 90 дней — ${rub(p.low)}. Дефицит рассчитан даже без новых покупок.</small></div>`;
+    if (o.cushion !== false) {
+      const target = o.essential * (o.months||6);
+      html += target ? `<details><summary>Подушка · ${(o.savings/o.essential).toFixed(1).replace(".",",")} из ${o.months} мес.</summary><progress max="${target}" value="${o.savings}"></progress>${line("Накоплено",money(o.savings))}${line("До цели",money(Math.max(0,target-o.savings)))}</details>` : button("Настроить подушку","configure");
+    }
+    host.innerHTML = html + '<div class="wf-actions">'+button("Календарь на 90 дней","calendar")+(o.buy!==false?button("Проверить покупку","buy"):"")+'</div>';
+  }
+  const screens = {dashboard, calendar:()=>{id("wf-cal").innerHTML=button("Движение денег на 90 дней","calendar");},
+    settings:()=>{id("wf-settings").innerHTML=button("Лимит, резерв и блоки дашборда","configure");}};
+  function refresh() { screens[activePage()]?.(); }
+  document.addEventListener("click", e=>{
+    const action = e.target.closest("[data-plan]")?.dataset.plan;
+    if (Object.hasOwn(actions,action)) actions[action]();
+  });
+  document.addEventListener("DOMContentLoaded",refresh);
+  document.addEventListener("visibilitychange",()=>{ if (!document.hidden) refresh(); });
+  window.WalletPlan = {refresh,forecast,actions,screens,button,line,modal,field,read,valid,rub};
+})();
