@@ -90,7 +90,7 @@ async function run() {
 
   console.log("\nЗагрузка приложения");
   eq("страница грузится без ошибок в консоли", errors.join(" | "), "");
-  eq("версия проставлена", await page.evaluate(() => (typeof WW_VERSION === "string" ? WW_VERSION : null)), "4.51");
+  eq("версия проставлена", await page.evaluate(() => (typeof WW_VERSION === "string" ? WW_VERSION : null)), "4.52");
 
   console.log("\nСтартовый набор не содержит чужих данных");
   const fresh = await page.evaluate(() => {

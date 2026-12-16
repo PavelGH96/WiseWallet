@@ -21,6 +21,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Manrope:wght@400;500;600;700;800&family=Playfair+Display:wght@500&display=swap" rel="stylesheet">
 <link rel="icon" href="icon-192.png">
+<script src="./js/ledger.js?ww=4.52"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
 <style>
 /* ===== Шрифты и темы перенесены из CRM WiseBase ===== */
@@ -1342,7 +1343,7 @@ body.observer .task-card,.observer .credit-card{cursor:default}
         <input type="file" id="import-file" accept=".json" style="display:none" onchange="importJson(this)">
         <input type="file" id="import-xlsx-file" accept=".xlsx,.xls" style="display:none" onchange="importXlsx(this)">
         <div class="sub" style="margin-top:10px" id="xlsx-status"></div>
-        <div class="sub" style="margin-top:4px">Данные хранятся локально на устройстве и работают офлайн. WiseWallet v<span id="ww-foot-ver">4.51</span></div>
+        <div class="sub" style="margin-top:4px">Данные хранятся локально на устройстве и работают офлайн. WiseWallet v<span id="ww-foot-ver">4.52</span></div>
       </div>
     </div>
   </section>
@@ -2279,8 +2280,14 @@ function isOverdue(c) {
   return !S.transactions.some((t) => ww44IsCreditTx(t, c) && t.date >= cutoff);
 }
 function balance(asOf = todayStr()) {
-  return S.accounts.reduce((sum, a) => accVisibleFor(a, asOf.slice(0, 7))
-    ? sum + accBalanceAsOf(a.id, asOf) : sum, 0);
+  const totals = new Map();
+  for (const a of S.accounts) if (accVisibleFor(a, asOf.slice(0,7))) {
+    totals.set(a.id, a.balance0From && a.balance0From>asOf ? 0 : +a.balance0||0);
+  }
+  for (const t of S.transactions) if (t.date<=asOf && totals.has(t.accountId)) {
+    totals.set(t.accountId, totals.get(t.accountId)+(t.type==="income"?+t.amount:-t.amount));
+  }
+  return [...totals.values()].reduce((a,b)=>a+b,0);
 }
 function monthTx(ym) { return S.transactions.filter((t) => t.date.slice(0, 7) === ym); }
 function ymShift(ym, n) { const p = ym.split("-").map(Number); const d = new Date(p[0], p[1] - 1 + n, 1); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0"); }
@@ -5488,11 +5495,11 @@ function monthPlanFull(ym) {
    кредита и WW_HISTORY_START, пропуск платежа на конкретный месяц для
    кредитов. Поэтому теперь единый источник один — ww30Data(ym), а доходы
    считаются рядом по тем же правилам.                                    */
-function ww44RemainingFor(ym) {
+function ww44RemainingFor(ym, index) {
   let income = 0, expense = 0;
   /* Расходы и кредиты — ровно то, что показывает панель «К оплате». */
   if (typeof ww30Data === "function") {
-    const d = ww30Data(ym);
+    const d = ww30Data(ym,index);
     d.exp.forEach((x) => { if (!x.paid) expense += Math.max(0, x.full - x.posted); });
     d.cr.forEach((x) => { if (!x.paid) expense += Math.max(0, x.full - x.posted); });
   }
@@ -5503,7 +5510,7 @@ function ww44RemainingFor(ym) {
     (S.recurring || []).filter((r) => r.type === "income" && !skipped[r.id + ":" + ym]).forEach((r) => {
       let amt = +r.amount || 0;
       if (typeof wwRecurIncomeAmount === "function") { const v = wwRecurIncomeAmount(r, ym); amt = (v === null ? 0 : v); }
-      const posted = (typeof wwRecurEffectivePosted === "function") ? wwRecurEffectivePosted(r, ym) : 0;
+      const posted = (typeof wwRecurEffectivePosted === "function") ? wwRecurEffectivePosted(r, ym,index) : 0;
       const paid = (typeof ww30IsPaid === "function") ? ww30IsPaid(posted, amt) : posted >= amt;
       if (!paid) income += Math.max(0, amt - posted);
     });
@@ -6636,9 +6643,9 @@ function wwCategorySpend(type, categoryId, ym) {
     .filter((t) => t.type === type && t.categoryId === categoryId && t.date.slice(0, 7) === ym)
     .reduce((s, t) => s + +t.amount, 0);
 }
-function wwRecurEffectivePosted(r, ym) {
+function wwRecurEffectivePosted(r, ym, index) {
   const explicit = +S.posted[r.id + ":" + ym] || 0;
-  const bySpend = wwCategorySpend(r.type, r.categoryId, ym);
+  const bySpend = index ? index.category(r,ym) : wwCategorySpend(r.type, r.categoryId, ym);
   return Math.max(explicit, bySpend);
 }
 /* ===================== v4.44: платёж привязан к кредиту по id =====================
@@ -6661,9 +6668,9 @@ function ww44IsCreditTx(t, c) {
 /* Для кредита нет отдельной категории у каждого — все идут через c_credit,
    поэтому сверяем не по категории, а по названию в заметке операции (тот же
    приём, что уже использовался для «Финансового планирования»). */
-function wwCreditEffectivePosted(c, ym) {
+function wwCreditEffectivePosted(c, ym, index) {
   const explicit = (S.ww30Cr && S.ww30Cr[c.id + ":" + ym]) ? +S.ww30Cr[c.id + ":" + ym].paid || 0 : 0;
-  const byNote = S.transactions
+  const byNote = index ? index.loan(c,ym) : S.transactions
     .filter((t) => ww44IsCreditTx(t, c) && t.date.slice(0, 7) === ym)
     .reduce((s, t) => s + +t.amount, 0);
   return Math.max(explicit, byNote);
@@ -6715,7 +6722,7 @@ function ww30IsPaid(posted, full) { return full > 0 ? (full - posted) < 1 : true
    берётся выбранный на панели «К оплате» период — все существующие вызовы
    работают по-прежнему. Параметр нужен, чтобы прогноз остатка считал по
    тем же правилам, что и панель (см. ww44RemainingFor). */
-function ww30Data(ymArg) {
+function ww30Data(ymArg, index) {
   if (!S.posted || typeof S.posted !== "object") S.posted = {};
   if (!S.skipped || typeof S.skipped !== "object") S.skipped = {};
   if (!S.ww30Tx || typeof S.ww30Tx !== "object") S.ww30Tx = {};
@@ -6731,7 +6738,7 @@ function ww30Data(ymArg) {
     .filter((r) => r.type === "expense" && !S.skipped[r.id + ":" + ym])
     .map((r) => {
       const date = ym + "-" + String(Math.min(+r.day || 1, dim)).padStart(2, "0");
-      const posted = wwRecurEffectivePosted(r, ym);
+      const posted = wwRecurEffectivePosted(r, ym, index);
       const paid = ww30IsPaid(posted, +r.amount);
       return { kind: "recur", id: r.id, name: r.name, icon: (cat(r.categoryId) || { icon: "📌" }).icon, date, amount: paid ? +r.amount : Math.max(0, +r.amount - posted), full: +r.amount, posted, paid, overdue: !paid && date < today, grace: false };
     });
@@ -6742,7 +6749,7 @@ function ww30Data(ymArg) {
       const p = ww316CrPay(c, ym);
       const full = +p.amount || 0;
       const rec = S.ww30Cr[c.id + ":" + ym];
-      const postedC = wwCreditEffectivePosted(c, ym);
+      const postedC = wwCreditEffectivePosted(c, ym, index);
       const date = ym + "-" + String(Math.min(+c.payDay || 1, dim)).padStart(2, "0");
       const paid = full > 0 ? ww30IsPaid(postedC, full) : !!rec;
       return { kind: "credit", id: c.id, name: c.name, icon: "🏦", date, amount: paid ? postedC : Math.max(0, full - postedC), full, posted: postedC, paid, overdue: !paid && date < today, grace: !!p.grace };
@@ -7216,13 +7223,15 @@ function ensureFlowCard() {
 }
 function flowSeries() {
   const out = [], now = new Date();
+  const start = todayStr().slice(0,7);
+  const index = ledgerIndex(S.transactions,start,ymShift(start,12));
   let pending = 0;
   for (let i = 0; i <= 12; i++) {
     const d = new Date(now.getFullYear(), now.getMonth() + i, 15);
     const ym = ymdLocal(d).slice(0, 7);
-    const f = ww44RemainingFor(ym);
+    const f = ww44RemainingFor(ym,index);
     pending += f.income - f.expense;
-    if (i) out.push({ label: MONTHS[d.getMonth()].slice(0, 3), v: balance(ym + "-" + ww316DimOf(ym)) + pending });
+    if (i) out.push({ label: MONTHS[d.getMonth()].slice(0, 3), v: index.monthEnd(ym,S.accounts) + pending });
   }
   return out;
 }
@@ -7497,7 +7506,7 @@ ww2Notify();
 <script>
 "use strict";
 /* ===================== WiseWallet v2.1: раздел «Пароли» + бейдж версии ===================== */
-const WW_VERSION = "4.51";
+const WW_VERSION = "4.52";
 
 function ww21Migrate() { if (!Array.isArray(S.passwords)) S.passwords = []; }
 ww21Migrate();
@@ -17835,8 +17844,8 @@ window.ww50DataSignature = ww50DataSignature;
   setTimeout(boot, 1500);
 })();
 </script>
-<link rel="stylesheet" href="./js/planning.css?ww=4.51">
-<script src="./js/finance.js?ww=4.51"></script>
-<script src="./js/planning.js?ww=4.51"></script>
+<link rel="stylesheet" href="./js/planning.css?ww=4.52">
+<script src="./js/finance.js?ww=4.52"></script>
+<script src="./js/planning.js?ww=4.52"></script>
 </body>
 </html>

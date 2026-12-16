@@ -28,8 +28,9 @@
       if (t.date === today && t.type === "expense") spent += +t.amount;
       if (t.date > today) add(t.date, t.note || cat(t.categoryId)?.name || "Операция", t.type === "expense" ? -t.amount : +t.amount, "записано");
     }
+    const index = ledgerIndex(S.transactions,month,end.slice(0,7));
     for (let ym = month; ym <= end.slice(0,7); ym = ymShift(ym,1)) {
-      const due = ww30Data(ym);
+      const due = ww30Data(ym,index);
       for (const r of [...due.exp, ...due.cr]) {
         if (r.paid) continue;
         const loan = r.kind === "credit" && S.credits.find(c=>c.id===r.id);
@@ -41,7 +42,7 @@
         const date = ym+"-"+String(Math.min(+r.day||1,ww316DimOf(ym))).padStart(2,"0");
         const amount = wwRecurIncomeAmount(r,ym);
         // Просроченное поступление не считаем деньгами в наличии.
-        if (date > today && amount > 0) add(date,r.name,Math.max(0,amount-wwRecurEffectivePosted(r,ym)),"ожидается");
+        if (date > today && amount > 0) add(date,r.name,Math.max(0,amount-wwRecurEffectivePosted(r,ym,index)),"ожидается");
       }
     }
     const income = events.filter(e=>e.amount>0).sort((a,b)=>a.date.localeCompare(b.date))[0];

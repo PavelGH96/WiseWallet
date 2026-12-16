@@ -69,6 +69,19 @@ async function run() {
     await click("prevFamily");
     assert.match(await page.innerText("#wf-family"),/Сверх лимита 50/);
     // Sections
+    const match = await page.evaluate(()=>{
+      const now=todayStr().slice(0,7);
+      const data=ww22DemoState();
+      S=data;
+      const index=ledgerIndex(S.transactions,now,ymShift(now,12));
+      return flowSeries().every((r,i)=>{
+        const ym=ymShift(now,i+1);
+        return Math.abs(index.monthEnd(ym,S.accounts)-balance(ym+"-"+ww316DimOf(ym)))<0.005 &&
+          Math.abs(r.v-projectedBalanceEnd(ym))<0.005 &&
+          JSON.stringify(ww44RemainingFor(ym))===JSON.stringify(ww44RemainingFor(ym,index));
+      });
+    });
+    assert.ok(match);
     assert.deepEqual(errors,[]);
     console.log("Проверки финансового плана прошли");
   } finally { await browser.close(); }
