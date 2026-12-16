@@ -111,6 +111,27 @@
   }
   const screens = {dashboard, calendar:()=>{id("wf-cal").innerHTML=button("Движение денег на 90 дней","calendar");},
     settings:()=>{id("wf-settings").innerHTML=button("Лимит, резерв и блоки дашборда","configure");}};
+  function analytics() {
+    const range = ww26RangeFor(ww26Period()), today=todayStr();
+    const to = range.to && range.to<today ? range.to : today;
+    const host = id("wf-analysis");
+    if (range.from && range.from>to) { host.textContent="За этот период ещё нет фактических расходов."; return; }
+    const stats = F.insights(S.transactions,range.from,to);
+    const change = (a,b)=> {
+      const diff = a-b;
+      if (!stats.prev) return "";
+      if (!b) return a ? "В прошлом периоде расходов не было" : "Без изменений";
+      return (diff>0?"+":"")+rub(diff)+" · "+(diff>0?"+":"")+(100*diff/b).toFixed(1).replace(".",",")+"%";
+    };
+    const delta = stats.expense-stats.prior;
+    host.innerHTML = `<h2>Что изменилось в расходах</h2><p class="sub">${range.from ? dateText(range.from)+" — "+dateText(to)+" · сравнение с "+dateText(stats.prev)+" — "+dateText(F.plus(range.from,-1)) : "Весь период по "+dateText(to)}</p>`+
+      line("Расходы",rub(stats.expense)+"<small>"+change(stats.expense,stats.prior)+"</small>",stats.prev&&delta>0?"neg":"")+
+      line("Доходы минус расходы",rub(stats.income-stats.expense)+(stats.income?"<small>"+Math.round(100*(stats.income-stats.expense)/stats.income)+"% от доходов</small>":""))+
+      (stats.rows.length ? stats.rows.map(r=>`<details><summary>${esc(cat(r.key)?.name||"Без категории")} · ${rub(r.current)}<small>${change(r.current,r.previous)}</small></summary>
+        ${stats.prev?line("В прошлом периоде",rub(r.previous)):""}
+        ${r.items.sort((a,b)=>b.amount-a.amount).map(t=>line(esc(t.note || ww80WhoseName(t.whose) || "Расход")+"<small>"+dateText(t.date)+"</small>",money(t.amount))).join("")}</details>`).join("") : '<p class="sub">Нет расходов за выбранные даты.</p>');
+  }
+  screens.analytics=analytics;
   function refresh() { screens[activePage()]?.(); }
   document.addEventListener("click", e=>{
     const action = e.target.closest("[data-plan]")?.dataset.plan;

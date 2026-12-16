@@ -1260,6 +1260,7 @@ body.observer .task-card,.observer .credit-card{cursor:default}
   <!-- ================= ANALYTICS ================= -->
   <section class="page" id="page-analytics">
     <div class="page-head"><h1>Аналитика</h1></div>
+    <div id="wf-analysis" class="card wf"></div>
     <div class="grid grid-2">
       <div class="card"><h2>Структура расходов (текущий месяц)</h2><canvas id="chart-donut" height="240"></canvas><div class="legend" id="donut-legend"></div></div>
       <div class="card"><h2>Плановая нагрузка по месяцам</h2><canvas id="chart-plan" height="240"></canvas><div class="legend"><span><i style="background:var(--green)"></i>Факт доходов</span><span><i style="background:var(--red)"></i>План расходов</span></div></div>
@@ -1339,7 +1340,7 @@ body.observer .task-card,.observer .credit-card{cursor:default}
         <input type="file" id="import-file" accept=".json" style="display:none" onchange="importJson(this)">
         <input type="file" id="import-xlsx-file" accept=".xlsx,.xls" style="display:none" onchange="importXlsx(this)">
         <div class="sub" style="margin-top:10px" id="xlsx-status"></div>
-        <div class="sub" style="margin-top:4px">Данные хранятся локально на устройстве и работают офлайн. WiseWallet v<span id="ww-foot-ver">4.48</span></div>
+        <div class="sub" style="margin-top:4px">Данные хранятся локально на устройстве и работают офлайн. WiseWallet v<span id="ww-foot-ver">4.49</span></div>
       </div>
     </div>
   </section>
@@ -7494,7 +7495,7 @@ ww2Notify();
 <script>
 "use strict";
 /* ===================== WiseWallet v2.1: раздел «Пароли» + бейдж версии ===================== */
-const WW_VERSION = "4.48";
+const WW_VERSION = "4.49";
 
 function ww21Migrate() { if (!Array.isArray(S.passwords)) S.passwords = []; }
 ww21Migrate();
@@ -13817,7 +13818,7 @@ function wwReportSummaryLines(d) {
       ww26SetPeriod = function () {
         var out = _sp.apply(this, arguments);
         try {
-          if (activePage() === "analytics" && typeof renderAnalytics === "function") renderAnalytics();
+          if (activePage() === "analytics" && typeof renderAnalytics === "function") { renderAnalytics(); window.WalletPlan?.refresh(); }
           else apply();
         } catch (e) {}
         return out;
@@ -17832,8 +17833,8 @@ window.ww50DataSignature = ww50DataSignature;
   setTimeout(boot, 1500);
 })();
 </script>
-<link rel="stylesheet" href="./js/planning.css?ww=4.48">
-<script src="./js/finance.js?ww=4.48"></script>
-<script src="./js/planning.js?ww=4.48"></script>
+<link rel="stylesheet" href="./js/planning.css?ww=4.49">
+<script src="./js/finance.js?ww=4.49"></script>
+<script src="./js/planning.js?ww=4.49"></script>
 </body>
 </html>

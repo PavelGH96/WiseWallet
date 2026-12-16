@@ -25,7 +25,27 @@
     const limit = Math.max(0, Math.floor((pool + used) / days));
     return {days, until, cash, pool, limit, used, left:Math.max(0,limit-used), low, gap, rows};
   }
-  const api = {cents, day, plus, sum, outlook};
+  function insights(transactions, from, to) {
+    const categories = new Map(), prev = from && plus(from,-(day(to)-day(from)+1));
+    let income = 0, expense = 0, prior = 0;
+    for (const t of transactions) {
+      if (t.transfer || t.date > to || (prev && t.date < prev)) continue;
+      const before = from && t.date < from;
+      if (t.type === "income") {
+        if (!before) income += cents(t.amount);
+        continue;
+      }
+      const key = t.categoryId || "";
+      if (!categories.has(key)) categories.set(key,{key,current:0,previous:0,items:[]});
+      const row = categories.get(key), amount = cents(t.amount);
+      if (before) { prior += amount; row.previous += amount; }
+      else { expense += amount; row.current += amount; row.items.push(t); }
+    }
+    const rows = [...categories.values()].map(r=>({...r,delta:r.current-r.previous}));
+    rows.sort((a,b)=>Math.abs(b.delta)-Math.abs(a.delta));
+    return {rows, income, expense, prior, prev};
+  }
+  const api = {insights, cents, day, plus, sum, outlook};
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.WalletFinance = api;
 })(globalThis);

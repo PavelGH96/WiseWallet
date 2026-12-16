@@ -19,3 +19,8 @@ test("Списание до поступления в тот же день",()=>
   const p = F.outlook({...data,events:[...data.events,{date:data.until,amount:-1000}]});
   assert.equal(p.low,-35000);
 });
+test("Аналитика сравнивает равные интервалы без переводов и будущих расходов",()=>{
+  const tx = ["2026-03-01","2026-03-03","2026-03-04","2026-03-05"].map((date,i)=>({date,type:"expense",amount:10+i,transfer:i===1?"g":null}));
+  const r = F.insights(tx,"2026-03-03","2026-03-04");
+  assert.deepEqual([r.prev,r.expense,r.prior,r.rows[0].delta],["2026-03-01",1200,1000,200]);
+});
