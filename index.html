@@ -21,8 +21,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Manrope:wght@400;500;600;700;800&family=Playfair+Display:wght@500&display=swap" rel="stylesheet">
 <link rel="icon" href="icon-192.png">
-<script src="./js/icons.js?ww=5.00"></script>
-<script src="./js/ledger.js?ww=5.00"></script>
+<script src="./js/icons.js?ww=5.01"></script>
+<script src="./js/ledger.js?ww=5.01"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
 <style>
 /* ===== Шрифты и темы перенесены из CRM WiseBase ===== */
@@ -1349,7 +1349,7 @@ body.observer .task-card,.observer .credit-card{cursor:default}
         <input type="file" id="import-file" accept=".json" style="display:none" onchange="importJson(this)">
         <input type="file" id="import-xlsx-file" accept=".xlsx,.xls" style="display:none" onchange="importXlsx(this)">
         <div class="sub" style="margin-top:10px" id="xlsx-status"></div>
-        <div class="sub" style="margin-top:4px">Данные хранятся локально на устройстве и работают офлайн. WiseWallet v<span id="ww-foot-ver">5.00</span></div>
+        <div class="sub" style="margin-top:4px">Данные хранятся локально на устройстве и работают офлайн. WiseWallet v<span id="ww-foot-ver">5.01</span></div>
       </div>
     </div>
   </section>
@@ -3807,6 +3807,7 @@ function openRecurModal(id, forceType) {
       <div class="fg"><label>Категория</label><select id="rc-cat"></select></div>
       <div class="fg"><label>День месяца</label><input type="number" min="1" max="31" id="rc-day" value="${r ? r.day : 1}"></div>
     </div>
+    ${r?.planFrom ? `<div class="fg"><label>План в месяц с ${esc(r.planFrom)}, ₽${r.planExtra ? " · включая «"+esc(cat(r.planExtra)?.name||"")+"»" : ""}</label><input id="rc-plan" type="number" step="0.01" min="0" inputmode="decimal" value="${+r.planAmount}"></div>` : ""}
     <div class="fg"><label>Кому (для бейджа в календаре и платежах)</label><select id="rc-who">${[["", "— не указано"], ["me", "Я"], ["wife", "Жена"], ["both", "Общее"]].map(([k, l]) => `<option value="${k}"${(r?.who || "") === k ? " selected" : ""}>${l}</option>`).join("")}</select></div>
     <div style="display:flex;gap:10px"><button class="btn btn-primary" style="flex:1" onclick="saveRecur('${id || ""}')">Сохранить</button>${r ? `<button class="btn btn-danger" onclick="delRecur('${r.id}')">Удалить</button>` : ""}</div>`);
   recurCatOptions(r ? r.categoryId : null);
@@ -3826,7 +3827,14 @@ function saveRecur(id) {
   const who = document.getElementById("rc-who").value || "";
   let day = Math.round(+document.getElementById("rc-day").value || 1); day = Math.min(31, Math.max(1, day));
   if (!name || !amount) { toast("Введите название и сумму"); return; }
-  if (id) { const r = S.recurring.find((x) => x.id === id); if (r) Object.assign(r, { name, amount, type, categoryId, day, who }); }
+  if (id) { const r = S.recurring.find((x) => x.id === id); if (r) {
+    const plan = document.getElementById("rc-plan");
+    if (plan && type==="income") {
+      if (!plan.value || !plan.checkValidity()) return toast("Проверьте сумму плана");
+      r.planAmount = Math.round(+plan.value*100)/100;
+    }
+    Object.assign(r, { name, amount, type, categoryId, day, who });
+  } }
   else S.recurring.push({ id: uid(), name, type, amount, categoryId, day, who });
   save(); closeModal(); renderSettings();
   // v3.93: список во вкладке «Доходы» рисуется отдельным модулем и раньше не
@@ -5436,12 +5444,20 @@ function resetBudgetMonth() { budgetYm = todayStr().slice(0, 7); renderBudgets()
    сумму шаблона до бесконечности. Текущий и прошлые месяцы это не
    затрагивает: там по-прежнему действует обычная сумма шаблона, как и было
    до этой версии. */
+function wwHasPlan(r, ym) {
+  return r.type === "income" && r.planFrom && ym >= r.planFrom && +r.planAmount >= 0;
+}
+function wwPlanExtra(r, ym) {
+  return wwHasPlan(r,ym) && r.planExtra && r.planExtra !== r.categoryId &&
+    !S.recurring.some(x=>x.type==="income" && x.categoryId===r.planExtra && !S.skipped?.[x.id+":"+ym]);
+}
 function wwRecurIncomeAmount(r, ym) {
   var key = r.id + ":" + ym;
   if (S.recurIncomeAmt && Object.prototype.hasOwnProperty.call(S.recurIncomeAmt, key)) {
     return +S.recurIncomeAmt[key] || 0;   // явно задано — учитываем для любого периода
   }
   var nowYm = todayStr().slice(0, 7);
+  if (wwHasPlan(r,ym)) return +r.planAmount;
   if (ym > nowYm) return null;   // будущее без явного значения — пропуск, не прогнозируем
   return +r.amount || 0;         // текущий/прошлый месяц — обычная сумма шаблона
 }
@@ -6631,7 +6647,13 @@ function wwCategorySpend(type, categoryId, ym) {
 }
 function wwRecurEffectivePosted(r, ym, index) {
   const explicit = +S.posted[r.id + ":" + ym] || 0;
-  const bySpend = index ? index.category(r,ym) : wwCategorySpend(r.type, r.categoryId, ym);
+  let bySpend = index ? index.category(r,ym) : wwCategorySpend(r.type, r.categoryId, ym);
+  if (wwPlanExtra(r,ym)) {
+    const extra = index ? index.category({type:r.type,categoryId:r.planExtra},ym) :
+      S.transactions.filter(t=>!t.transfer && t.type===r.type && t.categoryId===r.planExtra && t.date.slice(0,7)===ym)
+        .reduce((n,t)=>n+(+t.amount),0);
+    bySpend = Math.max(explicit,bySpend) + extra;
+  }
   if (!bySpend || !r.categoryId) return Math.max(explicit, bySpend);
   // Один факт не может закрывать сразу несколько шаблонов. Сначала
   // учитываем ручные отметки, затем распределяем остаток в порядке дат.
@@ -7510,7 +7532,7 @@ ww2Notify();
 <script>
 "use strict";
 /* ===================== WiseWallet v2.1: раздел «Пароли» + бейдж версии ===================== */
-const WW_VERSION = "5.00";
+const WW_VERSION = "5.01";
 
 function ww21Migrate() { if (!Array.isArray(S.passwords)) S.passwords = []; }
 ww21Migrate();
@@ -17306,7 +17328,7 @@ window.ww50DataSignature = ww50DataSignature;
           'onfocus="ww410Unformat(this)" onblur="ww410Format(this)" onchange="ww89PlanChange(this)">'
         : '<div class="ramt pos">+' + m(v === null ? 0 : v) + '</div>';
       return '<div class="row"><div class="ic">' + icon(c.icon, c.name) + '</div>' +
-        '<div class="rmain"><div class="rt">' + e(r.name) + (over ? ' <span class="badge">только ' + e(ym) + '</span>' : "") + '</div>' +
+        '<div class="rmain"><div class="rt">' + (wwPlanExtra(r,ym) ? e(r.name)+" + "+e(cat(r.planExtra)?.name||"") : e(r.name)) + (over ? ' <span class="badge">только ' + e(ym) + '</span>' : "") + '</div>' +
         '<div class="rs">' + e(c.name) + (r.day ? ' · ' + num(r.day) + ' числа' : "") + '</div></div>' +
         amtHtml +
         /* v4.08: на телефоне две кнопки вместе с полем суммы не оставляли
@@ -17445,12 +17467,12 @@ window.ww50DataSignature = ww50DataSignature;
     var future = ym > todayStr().slice(0, 7);
     if (raw === "") {
       wwSetRecurIncomeAmount(id, ym, null);
-      toast(future ? "Сумма на " + ym + " снова не задана" : "Вернули сумму из шаблона на " + ym);
+      toast("Индивидуальная сумма на " + ym + " сброшена");
     } else {
       var v = parseFloat(raw);
       if (!isFinite(v) || v < 0) { toast("Введите сумму или оставьте поле пустым"); input.value = ""; return; }
       var rec = ((S && S.recurring) || []).find(function (x) { return x.id === id; });
-      var base = rec ? +rec.amount || 0 : 0;
+      var base = rec ? (wwHasPlan(rec,ym) ? +rec.planAmount : +rec.amount || 0) : 0;
       if (!future && Math.abs(v - base) < 0.005) {
         /* совпало с шаблоном — не плодим лишнюю запись-исключение */
         wwSetRecurIncomeAmount(id, ym, null);
@@ -17791,8 +17813,8 @@ window.ww50DataSignature = ww50DataSignature;
   setTimeout(boot, 1500);
 })();
 </script>
-<link rel="stylesheet" href="./js/planning.css?ww=5.00">
-<script src="./js/finance.js?ww=5.00"></script>
-<script src="./js/planning.js?ww=5.00"></script>
+<link rel="stylesheet" href="./js/planning.css?ww=5.01">
+<script src="./js/finance.js?ww=5.01"></script>
+<script src="./js/planning.js?ww=5.01"></script>
 </body>
 </html>

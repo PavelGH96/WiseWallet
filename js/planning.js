@@ -22,9 +22,10 @@
     const add = (date, name, amount, kind) => {
       if (date <= end && amount) events.push({date:date < today ? today : date, name, amount, kind});
     };
-    let spent = 0;
+    let spent = 0, received = 0;
     for (const t of S.transactions) {
       if (t.transfer || !active.has(t.accountId)) continue;
+      if (t.type==="income" && t.date<=today && t.date.slice(0,7)===month) received += F.cents(t.amount);
       if (t.date === today && t.type === "expense") spent += +t.amount;
       if (t.date > today) add(t.date, t.note || cat(t.categoryId)?.name || "Операция", t.type === "expense" ? -t.amount : +t.amount, "записано");
     }
@@ -42,12 +43,12 @@
         const date = ym+"-"+String(Math.min(+r.day||1,ww316DimOf(ym))).padStart(2,"0");
         const amount = wwRecurIncomeAmount(r,ym);
         // Просроченное поступление не считаем деньгами в наличии.
-        if (date > today && amount > 0) add(date,r.name,Math.max(0,amount-wwRecurEffectivePosted(r,ym,index)),"ожидается");
+        if (date > today && amount > 0) add(date,wwPlanExtra(r,ym) ? r.name+" + "+(cat(r.planExtra)?.name||"") : r.name,Math.max(0,amount-wwRecurEffectivePosted(r,ym,index)),"ожидается");
       }
     }
     const income = events.filter(e=>e.amount>0).sort((a,b)=>a.date.localeCompare(b.date))[0];
     const until = income?.date || ymShift(month,1)+"-01";
-    return {today, end, balance:balance(today), events, spent, until, income, reserve:+opts().reserve||0};
+    return {today, end, received, balance:balance(today), events, spent, until, income, reserve:+opts().reserve||0};
   }
 
   function timeline(data, plan) {
@@ -104,7 +105,22 @@
     if (o.limit !== false) html += `<div class="wf-title"><div><small>Осталось на сегодня</small><b>${rub(p.left)}</b></div>${button("Настроить","configure")}</div>
       <details><summary>${horizon}</summary>${line("Доступно на "+p.days+" дн.",rub(p.pool))}${line("Резерв",money(d.reserve))}${line("Лимит на день",rub(p.limit))}${line("Уже потрачено",rub(p.used))}
       <p class="sub">К доступному остатку до поступления прибавляем расходы за сегодня, делим на число дней и вычитаем уже потраченное. Переводы не учитываем.</p></details>`;
-    if (o.gap !== false && p.gap) html += `<div class="wf-alert"><strong>Не хватит ${rub(-p.gap.after)} · ${dateText(p.gap.date)}</strong><div>${esc(p.gap.name)}</div><small>Минимум за 90 дней — ${rub(p.low)}. Даже без покупок потребуется дополнительно ${rub(-p.low)}. Дефицит можно сократить, если перенести часть платежей.</small></div>`;
+    if (o.gap !== false) {
+      const current = p.rows.filter(r=>r.date.slice(0,7)===d.today.slice(0,7));
+      const incoming = rows=>rows.reduce((n,r)=>n+Math.max(0,r.change),0);
+      const closing = current.length ? current[current.length-1].after : p.cash;
+      html += `<details open><summary>Этот месяц</summary>
+        ${line("Уже получено",rub(d.received),"pos")}
+        ${line("Ожидается до конца месяца",rub(incoming(current)))}
+        ${line("Осталось выплатить",rub(p.cash+incoming(current)-closing))}
+        ${line("Прогноз на конец месяца",rub(closing))}</details>
+        <details><summary>Прогноз на 90 дней · до ${dateText(d.end)}</summary>
+        ${line("Ожидаемые поступления",rub(incoming(p.rows)))}
+        ${line("Минимальный остаток",rub(p.low))}
+        <p class="sub">Сначала учитываем списания, затем поступления за тот же день. Покупки вне плана не включены.</p></details>`;
+      if (d.income) html += line("Ближайшее поступление · "+dateText(d.until),money(d.income.amount),"pos");
+      if (p.gap) html += `<div class="${d.income?"wf-alert":"sub"}"><strong>${d.income?"Первая нехватка":"Без будущих доходов не хватит"} ${rub(-p.gap.after)} · ${dateText(p.gap.date)}</strong><div>${esc(p.gap.name)}</div><small>За 90 дней максимальная нехватка составит ${rub(-p.low)}. ${d.income?"":"Укажите поступления в разделе «Доходы»."}</small></div>`;
+    }
     if (o.cushion !== false) {
       const target = o.essential * (o.months||6);
       html += target ? `<details><summary>Подушка · ${(o.savings/o.essential).toFixed(1).replace(".",",")} из ${o.months} мес.</summary><progress max="${target}" value="${o.savings}"></progress>${line("Накоплено",money(o.savings))}${line("До цели",money(Math.max(0,target-o.savings)))}</details>` : button("Настроить подушку","configure");

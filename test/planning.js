@@ -112,6 +112,22 @@ async function run() {
     await page.click('#ww-dlg [title="Одежда"]');
     await page.click("#ww-dlg .btn-primary");
     assert.equal(await page.evaluate(()=>S.categories.find(c=>c.name==="Тест иконок").icon),"👕");
+    const result = await page.evaluate(()=>{
+      const now=todayStr(), month=now.slice(0,7), next=ymShift(month,1);
+      const r={id:"salary",name:"Оклад",type:"income",categoryId:"c_salary",amount:100,day:15,
+        planFrom:next,planAmount:300.55,planExtra:"c_side"};
+      S.recurring=[r];
+      S.transactions=["c_salary","c_side"].map((categoryId,i)=>({id:"pay"+i,type:"income",
+        date:next+"-01",accountId:S.accounts[0].id,amount:50,categoryId}));
+      const d=WalletPlan.forecast();
+      nav("dashboard");
+      const expected=d.events.find(e=>e.date===next+"-15").amount;
+      S.recurIncomeAmt={["salary:"+next]:0};
+      return [wwRecurIncomeAmount(r,month),Math.round(expected*100),wwRecurIncomeAmount(r,next),
+        wwRecurIncomeAmount(r,ymShift(next,12)),d.received];
+    });
+    assert.deepEqual(result,[100,20055,0,300.55,0]);
+    assert.match(await page.innerText("#wf-dash"),/Уже получено/);
     assert.deepEqual(errors,[]);
     console.log("Проверки финансового плана прошли");
   } finally { await browser.close(); }
