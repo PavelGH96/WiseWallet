@@ -1,4 +1,4 @@
-# WiseWallet v5.01
+# WiseWallet v5.02
 
 ## Обновление с 4.47.1 до 5.00
 

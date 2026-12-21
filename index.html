@@ -21,8 +21,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Manrope:wght@400;500;600;700;800&family=Playfair+Display:wght@500&display=swap" rel="stylesheet">
 <link rel="icon" href="icon-192.png">
-<script src="./js/icons.js?ww=5.01"></script>
-<script src="./js/ledger.js?ww=5.01"></script>
+<script src="./js/icons.js?ww=5.02"></script>
+<script src="./js/ledger.js?ww=5.02"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
 <style>
 /* ===== Шрифты и темы перенесены из CRM WiseBase ===== */
@@ -1349,7 +1349,7 @@ body.observer .task-card,.observer .credit-card{cursor:default}
         <input type="file" id="import-file" accept=".json" style="display:none" onchange="importJson(this)">
         <input type="file" id="import-xlsx-file" accept=".xlsx,.xls" style="display:none" onchange="importXlsx(this)">
         <div class="sub" style="margin-top:10px" id="xlsx-status"></div>
-        <div class="sub" style="margin-top:4px">Данные хранятся локально на устройстве и работают офлайн. WiseWallet v<span id="ww-foot-ver">5.01</span></div>
+        <div class="sub" style="margin-top:4px">Данные хранятся локально на устройстве и работают офлайн. WiseWallet v<span id="ww-foot-ver">5.02</span></div>
       </div>
     </div>
   </section>
@@ -2364,36 +2364,36 @@ function dismissReminder(key) {
   wwPersist();
   renderReminders();
 }
+// Для досрочных оплат берём месяц по графику, даже на границе года.
+function wwReminderBalance(item, kind, ym) {
+  const credit = kind === "credit";
+  if (S.skipped?.[(credit ? "cr" : "") + item.id + ":" + ym]) return 0;
+  if (credit && ((item.start && item.start.slice(0,7)>ym) || (item.end && item.end.slice(0,7)<ym))) return 0;
+  const full = credit ? ww316CrPay(item,ym).amount :
+    kind === "recur-inc" ? wwRecurIncomeAmount(item,ym) : +item.amount;
+  if (!(full > 0)) return 0;
+  const posted = credit ? wwCreditEffectivePosted(item,ym) : wwRecurEffectivePosted(item,ym);
+  return ww30IsPaid(posted,full) ? 0 : Math.round((full-posted)*100)/100;
+}
 function upcomingReminders(days) {
   const now = new Date(); now.setHours(0, 0, 0, 0);
   const horizon = new Date(now); horizon.setDate(horizon.getDate() + days);
   const list = [];
-  for (const c of S.credits.filter((x) => x.status === "active")) {
-    const d = nextPayDate(c); if (!d || d > horizon) continue;
-    const p = currentPayment(c);
+  function add(item,kind,d) {
+    if (!d || d > horizon) return;
     const dKey = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
-    const key = "credit:" + c.id + ":" + dKey;
-    if (isDismissed(key)) continue;
-    list.push({ key, kind: "credit", name: c.name, amount: p.amount, date: d, days: Math.round((d - now) / 86400000) });
+    const key = kind + ":" + item.id + ":" + dKey;
+    if (isDismissed(key)) return;
+    const amount = wwReminderBalance(item,kind,dKey.slice(0,7));
+    if (amount > 0) list.push({ key, kind, name:item.name, amount, date:d, days:Math.round((d-now)/86400000) });
   }
+  for (const c of S.credits) if (c.status === "active") add(c,"credit",nextPayDate(c));
   const dim = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-  for (const r of S.recurring.filter((x) => x.type === "expense")) {
-    let d = new Date(now.getFullYear(), now.getMonth(), Math.min(r.day, dim));
-    if (d < now) d = nextMonthDate(d, r.day);
-    if (d > horizon) continue;
-    const dKey = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
-    const key = "recur:" + r.id + ":" + dKey;
-    if (isDismissed(key)) continue;
-    list.push({ key, kind: "recur", name: r.name, amount: r.amount, date: d, days: Math.round((d - now) / 86400000) });
-  }
-  for (const r of S.recurring.filter((x) => x.type === "income")) {
-    let d = new Date(now.getFullYear(), now.getMonth(), Math.min(r.day, dim));
-    if (d < now) d = nextMonthDate(d, r.day);
-    if (d > horizon) continue;
-    const dKey = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
-    const key = "recur-inc:" + r.id + ":" + dKey;
-    if (isDismissed(key)) continue;
-    list.push({ key, kind: "recur-inc", name: r.name, amount: r.amount, date: d, days: Math.round((d - now) / 86400000) });
+  for (const r of S.recurring) {
+    const day = +r.day || 1;
+    let d = new Date(now.getFullYear(), now.getMonth(), Math.min(day, dim));
+    if (d < now) d = nextMonthDate(d, day);
+    add(r,r.type === "income" ? "recur-inc" : "recur",d);
   }
   for (const c of S.credits.filter((x) => x.status === "active" && x.graceTo)) {
     const gd = new Date(c.graceTo + "T00:00:00"); if (isNaN(gd)) continue;
@@ -6646,7 +6646,7 @@ function wwCategorySpend(type, categoryId, ym) {
     .reduce((s, t) => s + +t.amount, 0);
 }
 function wwRecurEffectivePosted(r, ym, index) {
-  const explicit = +S.posted[r.id + ":" + ym] || 0;
+  const explicit = +S.posted?.[r.id + ":" + ym] || 0;
   let bySpend = index ? index.category(r,ym) : wwCategorySpend(r.type, r.categoryId, ym);
   if (wwPlanExtra(r,ym)) {
     const extra = index ? index.category({type:r.type,categoryId:r.planExtra},ym) :
@@ -6659,7 +6659,7 @@ function wwRecurEffectivePosted(r, ym, index) {
   // учитываем ручные отметки, затем распределяем остаток в порядке дат.
   const group = S.recurring.filter(x => x.type===r.type && x.categoryId===r.categoryId && !S.skipped?.[x.id+":"+ym]);
   if (group.length<2) return Math.max(explicit, bySpend);
-  const marked = x => +S.posted[x.id+":"+ym] || 0;
+  const marked = x => +S.posted?.[x.id+":"+ym] || 0;
   let left = Math.max(0, bySpend - group.reduce((s,x)=>s+marked(x),0));
   for (const x of group.sort((a,b)=>a.day-b.day)) {
     const full = x.type==="income" ? wwRecurIncomeAmount(x,ym) : +x.amount;
@@ -6946,7 +6946,7 @@ function ww32DoPay(kind, id, amount, ymOverride) {
 function ww30SkipCr(id) {
   if (isObserver()) return;
   S.skipped["cr" + id + ":" + ww316Ym()] = true;
-  save(); renderDuePanel();
+  save(); renderDuePanel(); renderReminders();
 }
 function ww32AskAmount(name, remaining, full, posted, onConfirm) {
   const info = posted > 0
@@ -7102,7 +7102,7 @@ async function postRecur(id, amountOverride) {
 function skipRecur(id) {
   if (isObserver()) return;
   S.skipped[id + ":" + ww316Ym()] = true;
-  save(); renderDuePanel();
+  save(); renderDuePanel(); renderReminders();
 }
 async function postAllRecur() {
   if (isObserver()) return;
@@ -7532,7 +7532,7 @@ ww2Notify();
 <script>
 "use strict";
 /* ===================== WiseWallet v2.1: раздел «Пароли» + бейдж версии ===================== */
-const WW_VERSION = "5.01";
+const WW_VERSION = "5.02";
 
 function ww21Migrate() { if (!Array.isArray(S.passwords)) S.passwords = []; }
 ww21Migrate();
@@ -17813,8 +17813,8 @@ window.ww50DataSignature = ww50DataSignature;
   setTimeout(boot, 1500);
 })();
 </script>
-<link rel="stylesheet" href="./js/planning.css?ww=5.01">
-<script src="./js/finance.js?ww=5.01"></script>
-<script src="./js/planning.js?ww=5.01"></script>
+<link rel="stylesheet" href="./js/planning.css?ww=5.02">
+<script src="./js/finance.js?ww=5.02"></script>
+<script src="./js/planning.js?ww=5.02"></script>
 </body>
 </html>

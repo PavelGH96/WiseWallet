@@ -128,6 +128,34 @@ async function run() {
     });
     assert.deepEqual(result,[100,20055,0,300.55,0]);
     assert.match(await page.innerText("#wf-dash"),/Уже получено/);
+    await page.clock.setFixedTime(new Date(2026,11,21,12));
+    const reminders = await page.evaluate(()=>{
+      S.settings.dismissed={}; S.settings.reminderDays=3;
+      S.credits=[{id:"loan",name:"Ипотека",status:"active",payDay:23,payment:1000}];
+      S.recurring=[]; S.transactions=[]; S.ww30Cr={}; S.skipped={}; S.posted={};
+      const read=()=>upcomingReminders(3).map(x=>x.amount);
+      const results=[read()];
+      S.transactions=[{date:"2026-12-17",type:"expense",categoryId:"c_credit",creditId:"loan",amount:250}];
+      S.ww30Cr["loan:2026-12"]={paid:250};
+      results.push(read());
+      S.transactions[0].amount=1000;
+      renderReminders();
+      results.push(read(),ww331AllReminders(3).length,document.getElementById("dash-reminders").textContent);
+      S.transactions=[]; S.ww30Cr={};
+      results.push(read());
+      S.skipped["crloan:2026-12"]=true;
+      S.recurring=[{id:"e",day:23,type:"expense",amount:500,categoryId:"food"},
+        {id:"i",day:23,type:"income",amount:800,categoryId:"pay"}];
+      S.posted={"e:2026-12":200,"i:2026-12":800};
+      results.push(read());
+      S.credits[0].payDay=2;
+      S.recurring=[];
+      results.push(upcomingReminders(15).map(x=>x.amount));
+      S.ww30Cr["loan:2027-01"]={paid:1000};
+      results.push(upcomingReminders(15).length);
+      return results;
+    });
+    assert.deepEqual(reminders,[[1000],[750],[],0,"",[1000],[300],[1000],0]);
     assert.deepEqual(errors,[]);
     console.log("Проверки финансового плана прошли");
   } finally { await browser.close(); }
