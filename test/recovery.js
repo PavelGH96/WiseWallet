@@ -40,7 +40,17 @@ async function run() {
     assert.match(await page.innerText("#ww-dlg"),/Код ещё не создан/);
     await page.click("#ww-dlg-ok");
     await page.fill("#ww23-mp",pass);await page.press("#ww23-mp","Enter");
-    await page.click(setup);await submit(pass);
+    await page.click(setup);
+    await submit("mistyped-password");
+    await page.locator("#ww-dlg-err").filter({hasText:"не совпал"}).waitFor();
+    assert.ok(await page.evaluate(()=>!!WW23.key && !S.pwVault.recovery));
+    await submit(pass);
+    await page.waitForSelector("#ww23-code");
+    await page.click("#ww-dlg-cancel");
+    await page.evaluate(()=>ww23LockNow());
+    await page.check("#ww23-create-on-open");
+    await page.fill("#ww23-mp",pass);
+    await page.press("#ww23-mp","Enter");
     const code=await page.locator("#ww23-code").innerText({timeout:3000});
     await page.context().grantPermissions(["clipboard-read","clipboard-write"]);
     await page.click("#ww23-code-box button");
