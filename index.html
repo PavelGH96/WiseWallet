@@ -21,8 +21,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Manrope:wght@400;500;600;700;800&family=Playfair+Display:wght@500&display=swap" rel="stylesheet">
 <link rel="icon" href="icon-192.png">
-<script src="./js/icons.js?ww=5.03"></script>
-<script src="./js/ledger.js?ww=5.03"></script>
+<script src="./js/icons.js?ww=5.04"></script>
+<script src="./js/ledger.js?ww=5.04"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
 <style>
 /* ===== Шрифты и темы перенесены из CRM WiseBase ===== */
@@ -1349,7 +1349,7 @@ body.observer .task-card,.observer .credit-card{cursor:default}
         <input type="file" id="import-file" accept=".json" style="display:none" onchange="importJson(this)">
         <input type="file" id="import-xlsx-file" accept=".xlsx,.xls" style="display:none" onchange="importXlsx(this)">
         <div class="sub" style="margin-top:10px" id="xlsx-status"></div>
-        <div class="sub" style="margin-top:4px">Данные хранятся локально на устройстве и работают офлайн. WiseWallet v<span id="ww-foot-ver">5.03</span></div>
+        <div class="sub" style="margin-top:4px">Данные хранятся локально на устройстве и работают офлайн. WiseWallet v<span id="ww-foot-ver">5.04</span></div>
       </div>
     </div>
   </section>
@@ -3977,6 +3977,24 @@ function wwImportSheet(data) {
   const groupCol = header.indexOf("ID перевода"), accountCol = header.indexOf("ID счёта");
   const rows = data.slice(1).filter(row => row.length && (String(row[0] || "").trim() || row[groupCol]));
   const groups = new Map(), ready = [];
+  const existing = new Map();
+  let duplicates = 0;
+  const pairKey = (a,b)=>JSON.stringify([wwImportKey(a),wwImportKey(b)].sort());
+  const legs = new Map();
+  for (const t of S.transactions) {
+    let key;
+    if (t.transfer) {
+      if (!legs.has(t.transfer)) { legs.set(t.transfer,t); continue; }
+      key = pairKey(legs.get(t.transfer),t);
+    } else key = wwImportKey(t);
+    existing.set(key,(existing.get(key)||0)+1);
+  }
+  function matched(key,n) {
+    if (!existing.get(key)) return false;
+    existing.set(key,existing.get(key)-1);
+    duplicates += n;
+    return true;
+  }
   for (const row of rows) {
     const [rawDate, rawType, rawCat, rawAcc, rawAmount, note, rawTags] = row;
     const date = normalizeDate(String(rawDate || "").trim());
@@ -3999,6 +4017,7 @@ function wwImportSheet(data) {
     } else {
       // В старых выгрузках у перевода нет надёжного ключа для сопоставления.
       if (tags.includes("перевод") || /^Перевод \((входящий|исходящий)\)$/i.test(catName)) continue;
+      if (matched(wwImportKey(tx),1)) continue;
       let c = S.categories.find(x => x.type === type && x.name.toLowerCase() === catName.toLowerCase());
       if (!c && catName) {
         c = { id: uid(), name: catName, type, icon: type === "income" ? "💵" : "📌" };
@@ -4012,6 +4031,7 @@ function wwImportSheet(data) {
     if (!pair || pair.length !== 2) continue;
     const [a, b] = pair;
     if (a.type === b.type || a.accountId === b.accountId || a.date !== b.date || a.amount !== b.amount) continue;
+    if (matched(pairKey(a,b),2)) continue;
     const transfer = uid();
     for (const tx of pair) {
       tx.transfer = transfer;
@@ -4020,7 +4040,7 @@ function wwImportSheet(data) {
     }
   }
   for (const tx of ready) S.transactions.push(tx);
-  return { added: ready.length, skipped: rows.length - ready.length };
+  return { added: ready.length, skipped: rows.length - ready.length, duplicates };
 }
 function importXlsx(inp) {
   if (isObserver()) { inp.value = ""; return; }
@@ -4032,11 +4052,12 @@ function importXlsx(inp) {
       try { wb = XLSX.read(r.result, { type: "array" }); } catch (e) { wwAlert("Проверьте, что это файл .xlsx или .xls.", { title: "Не удалось прочитать файл" }); inp.value = ""; return; }
       const sheet = wb.Sheets[wb.SheetNames[0]];
       const data = XLSX.utils.sheet_to_json(sheet, { header: 1, raw: false, defval: "" });
-      const { added, skipped } = wwImportSheet(data);
+      const { added, skipped, duplicates } = wwImportSheet(data);
       inp.value = "";
+      if (!added && duplicates && duplicates===skipped) return toast("Все операции уже есть в истории");
       if (!added) { wwAlert("Проверьте названия счетов, суммы и наличие обеих строк каждого перевода. Ожидаются колонки: Дата, Тип, Категория, Счёт, Сумма, Заметка, Метки. Первая строка должна быть заголовком.", { title: "Не найдено строк для импорта" }); return; }
       save(); render(activePage());
-      toast(`Импортировано операций: ${added}` + (skipped ? `, пропущено: ${skipped}` : ""));
+      toast(`Импортировано операций: ${added}` + (duplicates ? `, совпадений: ${duplicates}` : "") + (skipped ? `, пропущено: ${skipped}` : ""));
     };
     r.readAsArrayBuffer(f);
   });
@@ -5034,7 +5055,7 @@ function ww318CatFreq() {
 }
 /* ===================== v4.12: поиск похожих операций при вводе =====================
    Просьба: при внесении новой операции подсказывать, не заводил ли я такую же
-   раньше. Критерий импорта (ww23IsDup) для этого не годится: он требует
+   раньше. Критерий импорта (wwImportKey) для этого не годится: он требует
    точного совпадения даты, суммы И описания, а при ручном вводе комментарий
    почти всегда другой или пустой — и настоящий повтор проходил бы незамеченным.
    Здесь сравниваем то, что человек действительно повторяет: тип, сумма,
@@ -7532,7 +7553,7 @@ ww2Notify();
 <script>
 "use strict";
 /* ===================== WiseWallet v2.1: раздел «Пароли» + бейдж версии ===================== */
-const WW_VERSION = "5.03";
+const WW_VERSION = "5.04";
 
 function ww21Migrate() { if (!Array.isArray(S.passwords)) S.passwords = []; }
 ww21Migrate();
@@ -8641,8 +8662,6 @@ function ww37ToReview(rows, warnings) {
         edited: false,
         whose: "",
         noDate: !r.date,                  /* пометка для подсказки в окне */
-        dup: ww23IsDup(x),
-        skip: ww23IsDup(x),
       };
     }),
   };
@@ -8986,7 +9005,7 @@ function ww23CsvModal() {
          <button type="button" class="btn btn-ghost btn-sm" id="ww23-cols-btn" style="margin-bottom:10px" onclick="ww23ToggleCols()">Настроить колонки</button>`
       : colsBlock}
     <div class="fg-row">
-      <div class="fg"><label>Счёт</label><select id="csv-acc">${S.accounts.filter((a) => !a.archived).map((a) => `<option value="${a.id}">${esc(a.name)}</option>`).join("")}</select></div>
+      <div class="fg"><label>Счёт</label><select id="csv-acc" onchange="ww23CsvPreview()">${S.accounts.filter((a) => !a.archived).map((a) => `<option value="${a.id}">${esc(a.name)}</option>`).join("")}</select></div>
       <div class="fg"><label>Тип операций</label><select id="csv-sign" onchange="ww23CsvPreview()"><option value="neg">по знаку: минус = расход</option><option value="exp">все строки — расходы</option><option value="inc">все строки — доходы</option></select></div>
     </div>
     <div id="ww23-csv-prev"></div>
@@ -9019,8 +9038,6 @@ function ww23CsvReview() {
         orig: x.amount,                     // исходная сумма из выписки
         edited: false,                      // правил ли человек сумму
         whose: "",                          // чей расход — заполняется вручную (v3.81)
-        dup: ww23IsDup(x),
-        skip: ww23IsDup(x),                 // дубли по умолчанию не импортируем
       };
     }),
   };
@@ -9041,7 +9058,7 @@ function ww23ReviewRow(it) {
     '<td class="ww23-rev-date' + (it.noDate ? " ww23-rev-nodate" : "") + '"' +
       (it.noDate ? ' title="Даты не было на снимке — подставлена. Проверьте или задайте дату сверху"' : "") + ">" +
       d[2] + "." + d[1] + (it.noDate ? " ?" : "") + "</td>" +
-    '<td class="ww23-rev-note" title="' + esc(it.note) + '">' + esc(it.note || "—") + (it.dup ? ' <span class="badge amber">дубль</span>' : "") + "</td>" +
+    '<td class="ww23-rev-note" title="' + esc(it.note) + '">' + (it.dup ? '<span class="badge amber">' + esc(it.dup) + '</span> ' : "") + esc(it.note || "—") + "</td>" +
     '<td class="ww23-rev-amt"><span class="ww23-sign" onclick="ww23RevType(' + it.i + ')" title="Переключить доход/расход" style="color:var(--' + (it.type === "income" ? "green" : "red") + ')">' + (it.type === "income" ? "+" : "−") + '</span>' +
       '<input type="text" inputmode="decimal" value="' + it.amount + '" onchange="ww23RevAmt(' + it.i + ',this.value)" title="Сумму можно изменить"' + (it.edited ? ' class="edited"' : '') + '></td>' +
     '<td class="ww23-rev-cat"><select onchange="ww23RevCat(' + it.i + ',this.value)"' + (it.categoryId ? "" : ' class="need"') + ">" + opts + "</select></td>" +
@@ -9096,13 +9113,14 @@ function ww23RevDateApply(onlyMissing) {
   toast(n ? "Дата проставлена: " + n + " " + (n === 1 ? "строке" : "строкам") : "Нечего менять");
 }
 function ww23ReviewModal() {
+  wwCheckImport(ww23Review);
   var r = ww23Review;
   var need = r.items.filter(function (x) { return !x.skip && !x.categoryId; }).length;
   var take = r.items.filter(function (x) { return !x.skip; }).length;
   showModal('<div class="mhead"><h3>' + WWI.bank + ' Проверьте операции</h3><button class="x" onclick="closeModal()">✕</button></div>' +
     '<div class="sub" style="margin-bottom:8px">Ничего не попадёт в приложение, пока вы не нажмёте «Импортировать». Категории подставлены как подсказка — проверьте и поправьте. Снимите галочку, чтобы пропустить строку.</div>' +
     '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">' +
-      '<button class="btn btn-ghost btn-sm" onclick="ww23RevAll(true)">Отметить все</button>' +
+      '<button class="btn btn-ghost btn-sm" onclick="ww23RevAll(true)">Выбрать без повторов</button>' +
       '<button class="btn btn-ghost btn-sm" onclick="ww23RevAll(false)">Снять все</button>' +
       '<button class="btn btn-ghost btn-sm" onclick="ww23RevFillGuess()">Подставить догадки</button>' +
       /* При импорте выписки на сотню строк выбирать «чей» в каждой — мучение.
@@ -9116,6 +9134,9 @@ function ww23ReviewModal() {
        могут заносить задним числом — проставлять каждой строке вручную
        мучительно. Показываем, у скольких строк даты не было видно: если таких
        нет, кнопка «без даты» не нужна и не показывается. */
+    '<div class="fg"><label>Счёт для импорта</label><select id="ww-review-account" onchange="wwReviewAccount(this.value)">' +
+      S.accounts.filter(a=>!a.archived).map(a=>'<option value="'+esc(a.id)+'"'+(a.id===r.acc?' selected':'')+'>'+esc(a.name)+'</option>').join("") +
+    '</select></div><div class="sub" id="ww-repeat-info" style="margin:8px 0"></div>' +
     ww23RevDateBar() +
     '<div class="ww23-rev-wrap"><table class="ww23-rev-table"><thead><tr><th></th><th>Дата</th><th>Описание</th><th class="r">Сумма</th><th>Категория</th><th>Чей расход</th></tr></thead><tbody id="ww23-rev-body">' +
       r.items.map(ww23ReviewRow).join("") +
@@ -9126,6 +9147,12 @@ function ww23ReviewModal() {
 }
 
 function ww23RevFoot() {
+  const info = document.getElementById("ww-repeat-info");
+  if (info && ww23Review) {
+    const matches = ww23Review.items.filter(x=>x.dup);
+    info.hidden = !matches.length;
+    info.textContent = "Возможные повторы · " + matches.length + " (выбрано " + matches.filter(x=>!x.skip).length + "). Если покупка была дважды, отметьте строку вручную.";
+  }
   var r = ww23Review; if (!r) return;
   var take = r.items.filter(function (x) { return !x.skip; });
   var need = take.filter(function (x) { return !x.categoryId; }).length;
@@ -9190,6 +9217,7 @@ function ww23RevType(i) {
   ww23RevRedraw();
 }
 function ww23RevRedraw() {
+  wwCheckImport(ww23Review);
   var body = document.getElementById("ww23-rev-body");
   if (body) body.innerHTML = ww23Review.items.map(ww23ReviewRow).join("");
   ww23RevFoot();
@@ -9221,13 +9249,15 @@ function ww23RevCat(i, val) {
 }
 function ww23RevToggle(i, on) {
   var it = ww23Review.items[i]; if (!it) return;
+  it.excluded = !on;
+  it.allowRepeat = !!it.dup && on;
   it.skip = !on;
   var row = document.querySelector('.ww23-rev-row[data-i="' + i + '"]');
   if (row) row.classList.toggle("skipped", it.skip);
   ww23RevFoot();
 }
 function ww23RevAll(on) {
-  ww23Review.items.forEach(function (it) { it.skip = !on; });
+  ww23Review.items.forEach(function (it) { it.excluded = !on; it.allowRepeat = false; });
   ww23RevRedraw();
 }
 function ww23RevFillGuess() {
@@ -9267,14 +9297,47 @@ function ww23ReviewImport() {
   ww23ReviewCommit(r, take, noCat, noWhose);
 }
 function ww23ReviewCommit(r, take, noCat, noWhose) {
+  if (r !== ww23Review || isObserver()) return;
+  if (!S.accounts.some(a=>a.id===r.acc && !a.archived)) return toast("Выберите действующий счёт");
+  // Синхронизация могла добавить операции, пока был открыт предпросмотр.
+  wwCheckImport(r);
+  if (take.some(x=>x.skip)) {
+    ww23RevRedraw();
+    return toast("Появились новые совпадения. Проверьте выбор ещё раз");
+  }
+  ww23Review = null;
   take.forEach(function (x) {
     S.transactions.push({ id: uid(), date: x.date, type: x.type, amount: x.amount, accountId: r.acc, categoryId: x.categoryId, whose: (x.type === "expense" ? x.whose : ""), note: x.note, tags: ["импорт"], createdAt: Date.now() });
   });
   save(); closeModal(); render(activePage());
-  ww23Review = null;
   toast("Импортировано: " + take.length + (noCat ? " · без категории: " + noCat : "") + (noWhose ? " · без «чей»: " + noWhose : ""));
 }
-function ww23IsDup(x) { return S.transactions.some((t) => t.date === x.date && t.type === x.type && Math.abs(+t.amount - x.amount) < 0.01 && (t.note || "") === (x.note || "")); }
+// Общая проверка для выписок, снимков и таблиц. Сравниваем в копейках.
+function wwImportKey(x, accountId = x.accountId) {
+  const note = String(x.note || "").normalize("NFC").trim().replace(/\s+/g," ").toLowerCase();
+  return JSON.stringify([accountId,x.date,x.type,Math.round(Number(x.amount)*100),note]);
+}
+function wwCheckImport(r) {
+  const history = new Set(S.transactions.map(t=>wwImportKey(t)));
+  const batch = new Set();
+  let count = 0;
+  for (const x of r.items) {
+    const key = wwImportKey(x,r.acc);
+    const reason = history.has(key) ? "Уже есть" : batch.has(key) ? "Повтор в файле" : "";
+    batch.add(key);
+    // Согласие на повтор относится только к проверенной строке и счёту.
+    if (x.matchKey !== key || x.dup !== reason) x.allowRepeat = false;
+    x.matchKey = key;
+    x.dup = reason;
+    x.skip = !!x.excluded || (!!reason && !x.allowRepeat);
+    if (reason) count++;
+  }
+  return count;
+}
+function wwReviewAccount(id) {
+  ww23Review.acc = id;
+  ww23RevRedraw();
+}
 function ww23CsvParseAll() {
   const di = +document.getElementById("csv-date").value, ai = +document.getElementById("csv-amt").value, si = +document.getElementById("csv-desc").value;
   const sign = document.getElementById("csv-sign").value;
@@ -9294,28 +9357,14 @@ function ww23CsvPreview() {
   const el = document.getElementById("ww23-csv-prev"); if (!el) return;
   const res = ww23CsvParseAll();
   if (res.err) { el.innerHTML = '<div class="empty">' + res.err + "</div>"; return; }
-  const dups = res.out.filter((x) => ww23IsDup(x)).length;
-  el.innerHTML = '<div class="sub" style="margin:4px 0 6px">Распознано: <b>' + res.out.length + "</b>" + (res.skipped ? " · пропущено строк: " + res.skipped : "") + (dups ? " · дубликатов (будут пропущены): " + dups : "") + "</div>" +
+  const dups = wwCheckImport({acc:document.getElementById("csv-acc").value, items:res.out});
+  el.innerHTML = '<div class="sub" style="margin:4px 0 6px">Распознано: <b>' + res.out.length + "</b>" + (res.skipped ? " · пропущено строк: " + res.skipped : "") + (dups ? " · возможных повторов (сняты галочки): " + dups : "") + "</div>" +
     '<table class="ww23-cmp-table">' + res.out.slice(0, 8).map((x) => {
       const c = cat(x.categoryId) || { icon: "📌", name: "—" };
       return `<tr><td>${x.date}</td><td style="color:var(--${x.type === "income" ? "green" : "red"})">${x.type === "income" ? "+" : "−"}${money(x.amount)}</td><td style="text-align:left">${esc(x.note.slice(0, 24))}</td><td style="text-align:left">${ww28Icon(c.icon,c.name)} ${esc(c.name)}</td></tr>`;
     }).join("") + "</table>" + (res.out.length > 8 ? '<div class="sub">… и ещё ' + (res.out.length - 8) + "</div>" : "");
 }
-function ww23CsvImport() {
-  if (isObserver()) return;
-  const res = ww23CsvParseAll();
-  if (res.err) { toast(res.err); return; }
-  if (!res.out.length) { toast("Нечего импортировать"); return; }
-  const acc = document.getElementById("csv-acc").value;
-  let added = 0, dups = 0;
-  res.out.forEach((x) => {
-    if (ww23IsDup(x)) { dups++; return; }
-    S.transactions.push({ id: uid(), date: x.date, type: x.type, amount: x.amount, accountId: acc, categoryId: x.categoryId, note: x.note, tags: ["импорт"], createdAt: Date.now() });
-    added++;
-  });
-  save(); closeModal(); render(activePage());
-  toast("Импортировано операций: " + added + (dups ? " · пропущено дублей: " + dups : "") + (res.skipped ? " · нераспознанных строк: " + res.skipped : ""));
-}
+function ww23CsvImport() { if (!isObserver()) ww23CsvReview(); }
 // Дашборд рендерится один раз ещё до того, как позже в скрипте к нему подключаются
 // доп. блоки (К оплате, Финансовое планирование и т.п.) — досчитываем начисто после
 // полной загрузки, чтобы эти блоки не оставались пустыми при обычном заходе.
@@ -17815,8 +17864,8 @@ window.ww50DataSignature = ww50DataSignature;
   setTimeout(boot, 1500);
 })();
 </script>
-<link rel="stylesheet" href="./js/planning.css?ww=5.03">
-<script src="./js/finance.js?ww=5.03"></script>
-<script src="./js/planning.js?ww=5.03"></script>
+<link rel="stylesheet" href="./js/planning.css?ww=5.04">
+<script src="./js/finance.js?ww=5.04"></script>
+<script src="./js/planning.js?ww=5.04"></script>
 </body>
 </html>
