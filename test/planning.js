@@ -173,6 +173,40 @@ async function run() {
     await checkMortgage(23,0,[true,false,[],false]);
     await checkMortgage(24,10000,[false,true,["16942"],false]);
     await checkMortgage(24,0,[false,true,["26942"],false]);
+    await page.clock.setFixedTime(new Date(2026,11,21,12));
+    await page.evaluate(()=>{
+      S.transactions=["2026-11-30","2026-12-01"].map((date,i)=>({
+        id:"family"+i,date,type:"expense",amount:i?250:375,whose:"family",
+        categoryId:"c_byt",accountId:S.accounts[0].id,tags:[]
+      }));
+      S.settings["familyLimits_2026-11"]={total:300};
+      S.settings["familyLimits_2026-12"]={total:500};
+      nav("analytics");
+      ww26SetPeriod({type:"month",anchor:"2026-12"});
+    });
+    const checkMonth=async (month,amount,limit)=>{
+      const heading=await page.innerText("#wf-family .wf-month strong");
+      assert.match(heading,month);
+      assert.ok((await page.innerText("#ww44-an-btn")).toLowerCase().includes(heading.split(" ")[0].toLowerCase()));
+      assert.match(await page.innerText("#wf-family"),amount);
+      assert.match(await page.innerText("#wf-family"),limit);
+      assert.match(await page.innerText("#wf-analysis"),amount);
+    };
+    const previous=page.locator('#page-analytics [onclick="ww26ShiftMonth(-1)"]:visible').first();
+    await previous.click({timeout:3000});
+    await checkMonth(/ноябрь 2026/i,/375/,/Сверх лимита 75/);
+    await click("limits");
+    assert.equal(await page.inputValue("#wf-total"),"300");
+    await page.evaluate(()=>closeModal());
+    await click("nextFamily");
+    await checkMonth(/декабрь 2026/i,/250/,/Осталось 250/);
+    assert.equal(await page.evaluate(()=>periodAnchorYm()),"2026-12");
+    await page.setViewportSize({width:1400,height:850});
+    await page.evaluate(()=>ww26SetPeriod({type:"month",anchor:"2027-01"}));
+    await previous.click({timeout:3000});
+    await checkMonth(/декабрь 2026/i,/250/,/Осталось 250/);
+    await click("prevFamily");
+    await checkMonth(/ноябрь 2026/i,/375/,/Сверх лимита 75/);
     assert.deepEqual(errors,[]);
     console.log("Проверки финансового плана прошли");
   } finally { await browser.close(); }

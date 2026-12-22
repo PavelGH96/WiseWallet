@@ -187,11 +187,11 @@
     id("wf-extra").oninput=compare;
     compare();
   };
-  let familyMonth;
-  const familyLimits = () => S.settings["familyLimits_"+familyMonth] || {};
+  let limitsMonth;
+  const familyLimits = familyMonth => S.settings["familyLimits_"+familyMonth] || {};
   function family() {
-    familyMonth ||= todayStr().slice(0,7);
-    const data=F.household(S.transactions,familyMonth,todayStr(),WW80_WHOSE,familyLimits());
+    const familyMonth=periodAnchorYm();
+    const data=F.household(S.transactions,familyMonth,todayStr(),WW80_WHOSE,familyLimits(familyMonth));
     function bar(name,amount,limit) {
       const remaining=limit-amount;
       return line(esc(name),rub(amount)+(limit ? " / "+rub(limit)+`<small>${remaining<0?"Сверх лимита ":"Осталось "}${rub(Math.abs(remaining))}</small>` : ""),limit&&remaining<0?"neg":"")+
@@ -202,12 +202,14 @@
       bar("Все расходы",data.expense,data.limit)+data.rows.map(r=>bar(r.name,r.amount,r.limit)).join("")+
       '<p class="sub">Все расходы за календарный месяц по сегодняшний день, без переводов. «Семья» — совместные траты. Личные лимиты не прибавляются к общему.</p>';
   }
-  actions.prevFamily=()=>{familyMonth=ymShift(familyMonth,-1); family();};
-  actions.nextFamily=()=>{familyMonth=ymShift(familyMonth,1); family();};
+  const moveFamily=delta=>ww26SetPeriod({type:"month",anchor:ymShift(periodAnchorYm(),delta)});
+  actions.prevFamily=()=>moveFamily(-1);
+  actions.nextFamily=()=>moveFamily(1);
   actions.limits=()=>{
     if (isObserver()) return;
-    const limits=familyLimits();
-    modal("Лимиты · "+familyMonth,field("total","Общий бюджет, ₽",limits.total)+
+    limitsMonth=periodAnchorYm();
+    const limits=familyLimits(limitsMonth);
+    modal("Лимиты · "+limitsMonth,field("total","Общий бюджет, ₽",limits.total)+
       WW80_WHOSE.map(w=>field("person-"+w.id,w.name+", ₽",limits[w.id])).join("")+
       '<p class="sub">Пустое поле или ноль снимает лимит на выбранный месяц.</p><button class="btn btn-primary" data-plan="saveLimits">Сохранить</button>');
   };
@@ -219,10 +221,10 @@
       if (!valid(n)) {toast("Проверьте сумму лимита");return;}
       limits[key]=F.cents(n)/100;
     }
-    S.settings["familyLimits_"+familyMonth]=limits;
+    S.settings["familyLimits_"+limitsMonth]=limits;
     save();closeModal();family();
   };
-  actions.family=()=>{familyMonth=todayStr().slice(0,7); nav("analytics"); requestAnimationFrame(()=>id("wf-family").scrollIntoView({block:"center"}));};
+  actions.family=()=>{nav("analytics"); requestAnimationFrame(()=>id("wf-family").scrollIntoView({block:"center"}));};
   function refresh() { screens[activePage()]?.(); }
   document.addEventListener("click", e=>{
     const action = e.target.closest("[data-plan]")?.dataset.plan;
