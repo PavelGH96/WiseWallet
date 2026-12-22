@@ -1,10 +1,10 @@
 {
   "name": "wisewallet",
-  "version": "5.20.0",
+  "version": "5.25.0",
   "private": true,
   "description": "WiseWallet — учёт личных финансов",
   "scripts": {
-    "test": "node test/run-all.js && node test/merge.js && node test/two-devices.js && node test/reliability.js && node --test test/finance.js && node test/planning.js && node test/review.js && node test/outlook.js && node test/recovery.js && node test/offline.js"
+    "test": "node test/run-all.js && node test/merge.js && node test/two-devices.js && node test/reliability.js && node --test test/finance.js && node test/planning.js && node test/review.js && node test/outlook.js && node test/recovery.js && node test/statements.js && node test/offline.js"
   },
   "devDependencies": {
     "playwright": "^1.48.0"

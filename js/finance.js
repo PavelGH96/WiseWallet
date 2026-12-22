@@ -14,16 +14,21 @@
     // Уже сделанные сегодня покупки вычитаются один раз из дневной доли.
     const used = cents(spent), floor = cents(reserve);
     let pool = cash - floor;
+    const payday=events.some(x=>x.date===until && x.amount>0);
     const rows = [...events].sort((a,b) => a.date.localeCompare(b.date) || a.amount - b.amount).map(e => {
       running += cents(e.amount);
       const row = {...e, change:cents(e.amount), after:running};
       if (!gap && running < 0) gap = row;
-      if (e.date < until) pool = Math.min(pool, running - floor);
+      if (e.date < until || (e.date===until && e.amount<0 && payday)) pool = Math.min(pool, running - floor);
       low = Math.min(low, running);
       return row;
     });
     const limit = Math.max(0, Math.floor((pool + used) / days));
-    return {days, until, cash, pool, limit, used, left:Math.max(0,limit-used), low, gap, rows};
+    // До зачисления не разрешаем тратить будущий доход. Проверяем также минимум недели.
+    const weekEnd=plus(today,6);
+    const ceiling=rows.reduce((n,r)=>r.date<=weekEnd?Math.min(n,r.after-floor):n,pool);
+    const week=Math.max(0,Math.min(ceiling,limit*Math.min(days,7)-used));
+    return {days, until, cash, pool, limit, used, left:Math.max(0,Math.min(limit-used,week)), week, low, gap, rows};
   }
   function insights(transactions, from, to) {
     const categories = new Map(), prev = from && plus(from,-(day(to)-day(from)+1));

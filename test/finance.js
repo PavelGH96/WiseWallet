@@ -37,3 +37,9 @@ test("Общие, личные и старые расходы учитывают
   const r=F.household(tx,"2026-04","2026-04-15",[{id:"a"},{id:"family"}],{total:500,a:50});
   assert.deepEqual([r.expense,r.limit,...r.rows.map(x=>x.amount)],[40000,50000,10000,10000,20000]);
 });
+test("Неделя учитывает списание до зарплаты и не расходует резерв",()=>{
+  const result=F.outlook({...data,events:[...data.events,{date:data.until,amount:-100}]});
+  assert.deepEqual([result.left,result.week],[20000,45000]);
+  assert.equal(F.outlook({...data,reserve:1000}).week,0);
+  assert.equal(F.outlook({...data,until:"2028-03-09",events:[]}).week,58000);
+});

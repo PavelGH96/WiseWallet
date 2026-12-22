@@ -11,7 +11,7 @@
   const read = key => Number(id("wf-"+key).value.trim().replace(/\s/g,"").replace(",","."));
   const valid = n => Number.isFinite(n) && n >= 0 && Number.isSafeInteger(Math.round(n*100));
   const actions = {};
-  const features = {limit:"Лимит на сегодня", gap:"Предупреждения о нехватке", cushion:"Подушка безопасности", buy:"Проверка покупки"};
+  const features = {limit:"Лимит на день и неделю", gap:"Предупреждения о нехватке", cushion:"Подушка безопасности", buy:"Проверка покупки"};
   function modal(title, body) {
     showModal(`<div class="mhead"><h3>${title}</h3><button class="x" aria-label="Закрыть" onclick="closeModal()">×</button></div><div class="wf">${body}</div>`);
   }
@@ -95,6 +95,21 @@
     S.settings.planning=o;
     save(); closeModal(); refresh();
   };
+  actions.statements=()=>WalletStatements.open();
+  actions.free=()=>{
+    const ym=ww316Ym(), day=ww318AsOfDate(), f=ww318Free(), data=ww30Data(ym);
+    const accounts=S.accounts.filter(a=>accVisibleFor(a,ym));
+    const unpaid=[...data.exp,...data.cr].filter(r=>!r.paid && r.full>r.posted)
+      .sort((a,b)=>a.date.localeCompare(b.date));
+    modal("Свободные деньги",`<div class="wf-title"><div><small>На ${dateText(day)}</small><b class="${f.free<0?"neg":"pos"}">${money(f.free)}</b></div></div>
+      ${line("На счетах",money(f.total))}${line("Осталось оплатить",money(-f.due))}
+      <p class="sub">Из остатка на счетах вычтены открытые платежи за ${MONTHS[+ym.slice(5)-1]} ${ym.slice(0,4)}. Будущие доходы не прибавляем, резерв здесь не вычитаем.</p>
+      <h4>Остатки по счетам</h4>
+      ${accounts.map(a=>line(esc(a.name),money(accBalanceAsOf(a.id,day)))).join("")||"Нет счетов"}
+      <h4>Осталось оплатить · ${money(f.due)}</h4>
+      ${unpaid.map(r=>line(esc(r.name)+'<small>'+dateText(r.date)+(r.posted?' · оплачено '+money(r.posted)+' из '+money(r.full):'')+'</small>',money(r.full-r.posted))).join("")||"Все платежи закрыты"}
+      <div class="wf-actions">${button("Периоды выписок","statements")}${button("Прогноз","outlook")}</div>`);
+  };
   function dashboard() {
     if (!id("ww318-hero").firstChild) ww318Hero();
     const o = opts(), host=id("wf-dash");
@@ -104,8 +119,9 @@
     const horizon = d.income ? "До поступления "+dateText(d.until)+" · "+p.days+" дн." : "До конца месяца · доход не указан";
     let html = "";
     if (o.limit !== false) html += `<div class="wf-title"><div><small>Осталось на сегодня</small><b>${rub(p.left)}</b></div>${button("Настроить","configure")}</div>
+      ${line("На ближайшие 7 дней",rub(p.week))}
       <details><summary>${horizon}</summary>${line("Доступно на "+p.days+" дн.",rub(p.pool))}${line("Резерв",money(d.reserve))}${line("Лимит на день",rub(p.limit))}${line("Уже потрачено",rub(p.used))}
-      <p class="sub">К доступному остатку до поступления прибавляем расходы за сегодня, делим на число дней и вычитаем уже потраченное. Переводы не учитываем.</p></details>`;
+      <p class="sub">К доступному остатку до поступления прибавляем расходы за сегодня, делим на число дней и вычитаем уже потраченное. Лимит на 7 дней включает сегодня и ограничен доступным остатком до пополнения. Если доход поступит раньше, пересчитаем лимит после зачисления. Переводы не учитываем.</p></details>`;
     if (o.gap !== false) {
       const current = p.rows.filter(r=>r.date.slice(0,7)===d.today.slice(0,7));
       const incoming = rows=>rows.reduce((n,r)=>n+Math.max(0,r.change),0);
@@ -127,7 +143,7 @@
       html += target ? `<details><summary>Подушка · ${(o.savings/o.essential).toFixed(1).replace(".",",")} из ${o.months} мес.</summary><progress max="${target}" value="${o.savings}"></progress>${line("Накоплено",money(o.savings))}${line("До цели",money(Math.max(0,target-o.savings)))}</details>` : button("Настроить подушку","configure");
     }
     if (!html && o.buy===false) {host.hidden=true;return;}
-    host.innerHTML = html + '<div class="wf-actions">'+button("Прогноз","outlook")+button("Календарь","calendar")+button("Семья","family")+(o.buy!==false?button("Проверить покупку","buy"):"")+'</div>';
+    host.innerHTML = html + '<div class="wf-actions">'+button("Выписки","statements")+button("Прогноз","outlook")+button("Календарь","calendar")+button("Семья","family")+(o.buy!==false?button("Проверить покупку","buy"):"")+'</div>';
   }
   const screens = {dashboard, calendar:()=>{id("wf-cal").innerHTML='<div class="wf-actions">'+button("Прогноз до года","outlook")+button("Движение денег на 90 дней","calendar")+"</div>";},
     settings:()=>{id("wf-settings").innerHTML=button("Лимит, резерв и блоки дашборда","configure");}};

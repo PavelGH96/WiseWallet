@@ -21,10 +21,10 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Manrope:wght@400;500;600;700;800&family=Playfair+Display:wght@500&display=swap" rel="stylesheet">
 <link rel="icon" href="icon-192.png">
-<script src="./js/icons.js?ww=5.20"></script>
-<link rel="stylesheet" href="./js/review.css?ww=5.20">
-<script src="./js/review.js?ww=5.20"></script>
-<script src="./js/ledger.js?ww=5.20"></script>
+<script src="./js/icons.js?ww=5.25"></script>
+<link rel="stylesheet" href="./js/review.css?ww=5.25">
+<script src="./js/review.js?ww=5.25"></script>
+<script src="./js/ledger.js?ww=5.25"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
 <style>
 /* ===== Шрифты и темы перенесены из CRM WiseBase ===== */
@@ -533,7 +533,8 @@ body.no-scroll .dlg .ww-scrollable{touch-action:pan-y;overscroll-behavior:contai
 .ww318-hero{background:var(--card);border:1px solid var(--accent);border-radius:var(--radius-l);padding:18px 22px;box-shadow:var(--sh-s);margin-bottom:14px;display:flex;flex-wrap:wrap;gap:18px 26px;align-items:flex-end}
 .ww318-hero .hmain{flex:1 1 200px;min-width:180px}
 .ww318-hero .hlbl{font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--t3);margin-bottom:2px}
-.ww318-hero .hval{font-family:var(--font-d);font-size:38px;font-weight:800;letter-spacing:-.03em;line-height:1.05;color:var(--text)}
+.ww318-hero .hval{display:block;cursor:pointer;border:none;background:none;padding:0;text-align:left;overflow-wrap:anywhere;max-width:100%;font-family:var(--font-d);font-size:38px;font-weight:800;letter-spacing:-.03em;line-height:1.05;color:var(--text)}
+.ww318-hero .hval::after{content:" ›";font-size:.72em;opacity:.65}
 .ww318-hero .hval.neg{color:var(--red)}
 .ww318-hero .hhint{font-size:12.5px;color:var(--t2);margin-top:4px}
 .ww318-hero .hside{min-width:120px}
@@ -1356,6 +1357,7 @@ body.observer .task-card,.observer .credit-card{cursor:default}
           <button class="btn btn-ghost btn-sm" onclick="exportXlsx()">Экспорт XLSX</button>
           <button class="btn btn-ghost btn-sm" onclick="exportPdf()" title="Отчёт за выбранный на дашборде период"><svg class="wwi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5h8.5L18.5 8v12.5H6z"/><path d="M14 3.6V8h4.4"/><path d="M8.8 12.5h6.4M8.8 15.8h4.4"/></svg> PDF-отчёт</button>
           <button class="btn btn-ghost btn-sm" onclick="document.getElementById('import-xlsx-file').click()">Импорт XLSX</button>
+          <button class="btn btn-ghost btn-sm" onclick="WalletStatements.open()">Периоды выписок</button>
           <button class="btn btn-ghost btn-sm" id="ww-import-history" onclick="wwImportHistory()">История импортов</button>
           <button class="btn btn-danger btn-sm" onclick="resetAll()">Сбросить всё</button>
         </div>
@@ -1367,7 +1369,7 @@ body.observer .task-card,.observer .credit-card{cursor:default}
         <input type="file" id="import-file" accept=".json" style="display:none" onchange="importJson(this)">
         <input type="file" id="import-xlsx-file" accept=".xlsx,.xls" style="display:none" onchange="importXlsx(this)">
         <div class="sub" style="margin-top:10px" id="xlsx-status"></div>
-        <div class="sub" style="margin-top:4px">Данные хранятся локально на устройстве и работают офлайн. WiseWallet v<span id="ww-foot-ver">5.20</span></div>
+        <div class="sub" style="margin-top:4px">Данные хранятся локально на устройстве и работают офлайн. WiseWallet v<span id="ww-foot-ver">5.25</span></div>
       </div>
     </div>
   </section>
@@ -3991,14 +3993,14 @@ function exportXlsx() {
 }
 // Сначала собираем обе строки каждого перевода. Незавершённые пары не проводим.
 // Храним состав загрузки по id. Тег «импорт» может быть и у ручной копии.
-function wwRecordImport(rows, source) {
+function wwRecordImport(rows, source,statement) {
   if (!rows.length) return;
   if (!Array.isArray(S.importBatches)) S.importBatches = [];
   const dates = rows.map(t=>t.date).sort();
   const accounts = [...new Set(rows.map(t=>t.accountId))].map(id=>S.accounts.find(a=>a.id===id)?.name || "Счёт");
   const total = type=>rows.reduce((n,t)=>n+(t.type===type && !t.transfer ? Math.round(t.amount*100) : 0),0)/100;
   S.importBatches.push({
-    id:uid(), createdAt:Date.now(), source, accounts, from:dates[0], to:dates.at(-1),
+    id:uid(), createdAt:Date.now(), source, accounts, ...(statement?{statement}:{}), from:dates[0], to:dates.at(-1),
     income:total("income"), expense:total("expense"), transfers:rows.filter(t=>t.transfer && t.type==="expense").length,
     entries:rows.map(t=>[t.id,ww45Hash(t)])
   });
@@ -5025,7 +5027,7 @@ function ww318Hero() {
   const host = document.getElementById("ww318-hero"); if (!host) return;
   const f = ww318Free();
   host.className = "ww318-hero";
-  host.innerHTML = '<div class="hmain"><div class="hlbl">\u0421\u0432\u043e\u0431\u043e\u0434\u043d\u044b\u0435 \u0434\u0435\u043d\u044c\u0433\u0438</div><div class="hval' + (f.free < 0 ? " neg" : "") + '">' + money(f.free) + '</div><div class="hhint">' + (f.due > 0 ? "\u043f\u043e\u0441\u043b\u0435 \u0432\u0441\u0435\u0445 \u043f\u043b\u0430\u0442\u0435\u0436\u0435\u0439 \u043c\u0435\u0441\u044f\u0446\u0430" : "\u0432\u0441\u0435 \u043f\u043b\u0430\u0442\u0435\u0436\u0438 \u043c\u0435\u0441\u044f\u0446\u0430 \u0437\u0430\u043a\u0440\u044b\u0442\u044b \u2713") + '</div></div>' +
+  host.innerHTML = '<div class="hmain"><div class="hlbl">\u0421\u0432\u043e\u0431\u043e\u0434\u043d\u044b\u0435 \u0434\u0435\u043d\u044c\u0433\u0438</div><button type="button" data-plan="free" title="Расшифровка свободных денег" class="hval' + (f.free < 0 ? " neg" : "") + '">' + money(f.free) + '</button><div class="hhint">' + (f.due > 0 ? "\u043f\u043e\u0441\u043b\u0435 \u0432\u0441\u0435\u0445 \u043f\u043b\u0430\u0442\u0435\u0436\u0435\u0439 \u043c\u0435\u0441\u044f\u0446\u0430" : "\u0432\u0441\u0435 \u043f\u043b\u0430\u0442\u0435\u0436\u0438 \u043c\u0435\u0441\u044f\u0446\u0430 \u0437\u0430\u043a\u0440\u044b\u0442\u044b \u2713") + '</div></div>' +
     '<div class="hside"><div class="hlbl">\u041d\u0430 \u0441\u0447\u0435\u0442\u0430\u0445</div><div class="sv">' + money(f.total) + '</div></div>' +
     '<div class="hside"><div class="hlbl">\u041e\u0441\u0442\u0430\u043b\u043e\u0441\u044c \u043e\u043f\u043b\u0430\u0442\u0438\u0442\u044c</div><div class="sv" style="color:' + (f.due > 0 ? "var(--amber)" : "var(--green)") + '">' + money(f.due) + '</div></div>';
 }
@@ -5288,7 +5290,9 @@ async function saveTx() {
     if (_similar.length && !await ww412ConfirmSimilar(_similar, _txData)) return;
   }
   let _undoFn = null;
-  if (window._txEditId) { const _ex = S.transactions.find((x) => x.id === window._txEditId); if (_ex) { const _old = { ..._ex }; Object.assign(_ex, _txData); _undoFn = () => { const _c = S.transactions.find((x) => x.id === _old.id); if (_c) Object.assign(_c, _old); }; } window._txEditId = null; }
+  if (window._txEditId) { const _ex = S.transactions.find((x) => x.id === window._txEditId); if (_ex) { const _old = { ..._ex }; Object.assign(_ex, _txData);
+    const undoRule=WalletReview.correct(_old,_ex);
+    _undoFn = () => { undoRule?.(); const _c = S.transactions.find((x) => x.id === _old.id); if (_c) Object.assign(_c, _old); }; } window._txEditId = null; }
   else { const _newId = uid(); S.transactions.push({ id: _newId, ..._txData, createdAt: Date.now() }); _undoFn = () => { S.transactions = S.transactions.filter((x) => x.id !== _newId); }; }
   if (txCat) { S.settings.lastCat = S.settings.lastCat || {}; S.settings.lastCat[txType] = txCat; }
   save(); closeModal(); render(activePage());
@@ -7674,7 +7678,7 @@ ww2Notify();
 <script>
 "use strict";
 /* ===================== WiseWallet v2.1: раздел «Пароли» + бейдж версии ===================== */
-const WW_VERSION = "5.20";
+const WW_VERSION = "5.25";
 
 function ww21Migrate() { if (!Array.isArray(S.passwords)) S.passwords = []; }
 ww21Migrate();
@@ -9073,18 +9077,6 @@ function ww37ToReview(rows, warnings) {
      не должны попасть в операции.
    Разобранное отдаём в тот же экран проверки, что и CSV/Excel — категории и
    «чей расход» человек проставляет вручную. */
-function ensurePdfLib(cb) {
-  if (window.pdfjsLib) { cb(); return; }
-  var s = document.createElement("script");
-  s.src = "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js";
-  s.onload = function () {
-    try { window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js"; } catch (e) {}
-    cb();
-  };
-  s.onerror = function () { toast("Не удалось загрузить модуль чтения PDF — нужен интернет"); };
-  document.head.appendChild(s);
-}
-
 /* Собираем текст страницы в строки: элементы с близкой вертикальной
    координатой считаем одной строкой и сортируем слева направо. */
 function ww23PdfLines(content) {
@@ -9112,26 +9104,27 @@ function ww23PdfLines(content) {
 var WW82_SKIP = /^(Расходы|Поступления|Кэшбэк|Баланс|Операции по карте|Выписка по договору|Дата и время|Дата|Сумма|Описание|Итого|Кэшбэк за)/i;
 
 function ww23PdfRowsTinkoff(lines) {
-  var out = [];
-  /* Одно выражение вместо склейки из строк: так видно структуру целиком и
-     нет путаницы с экранированием.
-       дата  [время]  [дата обработки]  описание  сумма ₽  [та же сумма ₽] */
-  var re = /^(\d{2}\.\d{2}\.\d{2})(?:\s+\d{1,2}:\d{2})?\s+(?:\d{2}\.\d{2}\.\d{2})?\s*(.+?)\s+([+\-\u2212]?\s?[\d\s\u00a0]+[.,]\d{2})\s*(?:\u20bd|RUB|RUR)(?:\s+[+\-\u2212]?\s?[\d\s\u00a0]+[.,]\d{2}\s*(?:\u20bd|RUB|RUR))?\s*$/;
-  lines.forEach(function (ln) {
-    var m = ln.match(re);
-    if (m) {
-      var raw = String(m[3]).replace(/[\s\u00a0]/g, "").replace("\u2212", "-").replace(",", ".");
-      var income = /^\+/.test(raw);
-      var num = Math.abs(parseFloat(raw.replace(/^[+\-]/, "")));
-      if (!isFinite(num) || !num) return;
-      out.push([m[1], String(m[2] || "").trim(), (income ? "+" : "-") + num.toFixed(2)]);
-      return;
+  const out=[];
+  const date=/^(\d{2}\.\d{2}\.\d{2}(?:\d{2})?)\s+/;
+  const amount=/[+−-]?\s*(?:\d{1,3}(?:[ \u00a0]\d{3})+|\d+)[.,]\d{2}\s*(?:₽|RUB|RUR)/gi;
+  for(const raw of lines){
+    const ln=raw.trim(), m=ln.match(date);
+    if(!m){
+      if(out.length && !WW82_SKIP.test(ln) && !/[₽]|RUB|RUR|^\d{1,2}:\d{2}|^\d{2}\./i.test(ln) && /[a-zа-я]/i.test(ln) && ln.length<80)
+        out.at(-1)[1]+=" "+ln;
+      continue;
     }
-    // Продолжение описания предыдущей операции: без даты, без суммы, не заголовок
-    if (out.length && !WW82_SKIP.test(ln) && !/[₽]/.test(ln) && !/^\d{2}[.]\d{2}[.]\d{2}/.test(ln) && ln.length < 80) {
-      out[out.length - 1][1] = (out[out.length - 1][1] + " " + ln).trim();
-    }
-  });
+    const body=ln.slice(m[0].length).replace(/^\d{1,2}:\d\d(?::\d\d)?\s+/,"").replace(date,"").replace(/^\d{1,2}:\d\d(?::\d\d)?\s+/,"");
+    const sums=[...body.matchAll(amount)];
+    if(!sums.length || sums.length>2) continue;
+    const value=sums.at(-1)[0].replace(/[\s₽]|RUB|RUR/gi,"").replace("−","-").replace(",",".");
+    const n=Math.abs(Number(value));
+    if(!n || !Number.isFinite(n)) continue;
+    const note=body.replace(amount," ").trim().replace(/\s+[*•]*\d{4}$/,"").replace(/\s+/g," ").trim();
+    if(!note || !/[a-zа-яё]/i.test(note)) continue;
+    const sign=/^\+/.test(value)||(!/^-/.test(value)&&sums[0][0].trim().startsWith("+"))?"+":"-";
+    out.push([m[1],note,sign+n.toFixed(2)]);
+  }
   return out;
 }
 
@@ -9149,7 +9142,7 @@ function ww23PdfRowsTinkoff(lines) {
    она заметно помогает угадать категорию на экране разбора. */
 var WW83_L1 = /^(\d{2}\.\d{2}\.\d{4})\s+(\d{1,2}:\d{2})\s+(.+?)\s+([+\-\u2212]?\s?[\d\s\u00a0]+,\d{2})\s+([\d\s\u00a0]+,\d{2})\s*$/;
 var WW83_L2 = /^(\d{2}\.\d{2}\.\d{4})\s+(\d{4,8})\s+(.*)$/;
-var WW83_NOISE = /\.?\s*Операци[яи] по карте\s*\*+\s*\d*\s*$/i;
+var WW83_NOISE = /\.?\s*Операци[яи] по (?:карте|сч[её]ту).*$/i;
 
 function ww23PdfRowsSber(lines) {
   var out = [], cur = null;
@@ -9193,43 +9186,14 @@ function ww23PdfRowsFromLines(lines) {
   return s.length > t.length ? s : t;
 }
 
-function ww23PdfPick(file) {
-  ensurePdfLib(function () {
-    var rd = new FileReader();
-    rd.onload = function () {
-      toast("Читаю PDF…");
-      window.pdfjsLib.getDocument({ data: new Uint8Array(rd.result) }).promise.then(function (pdf) {
-        var jobs = [];
-        for (var i = 1; i <= pdf.numPages; i++) jobs.push(pdf.getPage(i).then(function (pg) { return pg.getTextContent(); }));
-        return Promise.all(jobs);
-      }).then(function (pages) {
-        var lines = [];
-        pages.forEach(function (content) { lines = lines.concat(ww23PdfLines(content)); });
-        var rows = ww23PdfRowsFromLines(lines);
-        if (!rows.length) {
-          wwAlert("Не удалось распознать операции в этом PDF. Если банк умеет выгружать CSV или Excel — с ними надёжнее.", { title: "Ничего не найдено" });
-          return;
-        }
-        // Отдаём в общий разбор: заголовок добавляем сами, колонки уже в нужном порядке.
-        // src:"pdf" — признак того, что сопоставлять нечего: разбор сам разложил
-        // строки, и окно спрячет селекторы колонок (v4.14).
-        ww23Csv = { rows: [["Дата", "Описание", "Сумма"]].concat(rows), hasHeader: true, src: "pdf", source:file.name || "PDF" };
-        ww23CsvModal();
-      }).catch(function (e) {
-        wwAlert("Файл не читается: " + (e && e.message ? e.message : "неизвестная ошибка"), { title: "Не удалось открыть PDF" });
-      });
-    };
-    rd.readAsArrayBuffer(file);
-  });
-}
-function ww23CsvPick(inp) {
+function ww23CsvPick(inp,accountId) {
   const f = inp.files && inp.files[0]; inp.value = ""; if (!f) return;
   const name = (f.name || "").toLowerCase();
 
   /* v3.79: выписки принимаем не только в CSV. Excel-файлы читаем библиотекой
      XLSX и приводим к тем же строкам, что и CSV, — дальше работает общий
      разбор с ручной простановкой категорий. */
-  if (/\.pdf$/.test(name)) { ww23PdfPick(f); return; }
+  if (/\.pdf$/.test(name)) { WalletStatements.pdf(f,accountId); return; }
 
   if (/\.(xlsx|xls)$/.test(name)) {
     ensureXlsxLib(function () {
@@ -9242,7 +9206,7 @@ function ww23CsvPick(inp) {
           const rows = data.filter(function (r) { return r && r.some(function (v) { return String(v).trim() !== ""; }); })
                            .map(function (r) { return r.map(function (v) { return String(v == null ? "" : v).trim(); }); });
           if (!rows.length) { toast("В файле нет данных"); return; }
-          ww23FromRows(rows,f.name);
+          ww23FromRows(rows,f.name,accountId);
         } catch (e) { wwAlert("Проверьте, что это файл .xlsx или .xls.", { title: "Не удалось прочитать файл" }); }
       };
       rd.readAsArrayBuffer(f);
@@ -9253,16 +9217,16 @@ function ww23CsvPick(inp) {
   const rd = new FileReader();
   rd.onload = () => {
     const txt = String(rd.result);
-    if (txt.includes("\uFFFD")) { const rd2 = new FileReader(); rd2.onload = () => { try { ww23CsvParse(String(rd2.result),f.name); } catch (e) { toast("Не удалось разобрать файл: " + e.message); } }; rd2.readAsText(f, "windows-1251"); }
-    else { try { ww23CsvParse(txt,f.name); } catch (e) { toast("Не удалось разобрать файл: " + e.message); } }
+    if (txt.includes("\uFFFD")) { const rd2 = new FileReader(); rd2.onload = () => { try { ww23CsvParse(String(rd2.result),f.name,accountId); } catch (e) { toast("Не удалось разобрать файл: " + e.message); } }; rd2.readAsText(f, "windows-1251"); }
+    else { try { ww23CsvParse(txt,f.name,accountId); } catch (e) { toast("Не удалось разобрать файл: " + e.message); } }
   };
   rd.readAsText(f, "utf-8");
 }
 /* Общая точка входа: получив таблицу строк (из CSV или Excel), дальше
    работаем одинаково — определяем заголовок и открываем сопоставление колонок. */
-function ww23FromRows(rows,source = "Выписка") {
+function ww23FromRows(rows,source = "Выписка",accountId) {
   const hasHeader = rows.length > 1 && rows[0].every((cell) => ww23ParseDate(cell) === null) && rows[0].some((cell) => /[а-яёa-z]{3}/i.test(cell));
-  ww23Csv = { rows, hasHeader, source };
+  ww23Csv = { rows, hasHeader, source,accountId };
   ww23CsvModal();
 }
 function ww23CsvRows(text, delim) {
@@ -9290,12 +9254,12 @@ function ww23ParseAmt(v) {
   if (!v || !/^[-+]?\d+(\.\d+)?$/.test(v)) return null;
   const f = parseFloat(v); return isNaN(f) ? null : f;
 }
-function ww23CsvParse(text,source) {
+function ww23CsvParse(text,source,accountId) {
   const first = text.split(/\r?\n/).slice(0, 5).join("\n");
   const delim = [";", "\t", ","].map((d) => [d, (first.split(d).length - 1)]).sort((a, b) => b[1] - a[1])[0][0];
   const rows = ww23CsvRows(text, delim);
   if (!rows.length) { toast("В файле нет данных"); return; }
-  ww23FromRows(rows,source);
+  ww23FromRows(rows,source,accountId);
 }
 function ww23GuessCols() {
   const { rows, hasHeader } = ww23Csv;
@@ -9312,17 +9276,24 @@ function ww23GuessCols() {
   if (desc < 0) { let bs = -1; for (let c = 0; c < n; c++) { if (c === date || c === amt) continue; const s = score(c, (v) => /[а-яёa-z]{3}/i.test(v)); if (s > bs) { bs = s; desc = c; } } }
   return { date, amt, desc, n };
 }
-function ww23GuessCat(desc, type) {
+function wwCategoryHistory(){
+  const index=new Map();
+  for(const t of S.transactions){
+    if(!t.note || t.transfer || t.needsReview || !t.categoryId || ["c_credit","c_tr_in","c_tr_out"].includes(t.categoryId)) continue;
+    const merchant=WalletReview.merchant(t.note);
+    if(!merchant || cat(t.categoryId)?.type!==t.type) continue;
+    const key=t.type+":"+merchant;
+    index.set(key,index.has(key)&&index.get(key)!==t.categoryId?null:t.categoryId);
+  }
+  return index;
+}
+function ww23GuessCat(desc, type, history) {
   const learned = WalletReview.rule(desc,type);
   if (learned) return learned.categoryId;
   const d = String(desc || "").toLowerCase();
-  const words = d.split(/[^а-яёa-z0-9]+/i).filter((w) => w.length >= 4);
-  if (words.length) {
-    const freq = {};
-    S.transactions.forEach((t) => { if (t.type !== type || !t.note) return; const tn = t.note.toLowerCase(); if (words.some((w) => tn.includes(w))) freq[t.categoryId] = (freq[t.categoryId] || 0) + 1; });
-    const e = Object.entries(freq).sort((a, b) => b[1] - a[1])[0];
-    if (e) return e[0];
-  }
+  const key=WalletReview.merchant(desc);
+  const known=key && (history||wwCategoryHistory()).get(type+":"+key);
+  if(known) return known;
   const dict = [
     ["супермаркет|магнит|пятёроч|пятероч|перекрёст|перекрест|лента|ашан|окей|продукт|вкусвилл|бристол|светофор", "продукт|быт|еда"],
     ["аптек|клиник|стоматол|анализ|больниц", "аптек|здоров|медиц|лекарств"],
@@ -9341,7 +9312,7 @@ function ww23GuessCat(desc, type) {
   const byName = S.categories.find((c) => c.type === type && c.name.length > 3 && d.includes(c.name.toLowerCase().split(" ")[0]));
   if (byName) return byName.id;
   const other = S.categories.find((c) => c.type === type && /проч|друго|разн|кладовк/.test(c.name.toLowerCase()));
-  return (other || S.categories.find((c) => c.type === type) || {}).id;
+  return other?.id || "__review__";
 }
 /* v4.14: раскрыть/свернуть селекторы колонок (нужно только для PDF, где они
    по умолчанию спрятаны). */
@@ -9390,8 +9361,14 @@ function ww23CsvModal() {
       <div class="fg"><label>Счёт</label><select id="csv-acc" onchange="ww23CsvPreview()">${S.accounts.filter((a) => !a.archived).map((a) => `<option value="${a.id}">${esc(a.name)}</option>`).join("")}</select></div>
       <div class="fg"><label>Тип операций</label><select id="csv-sign" onchange="ww23CsvPreview()"><option value="neg">по знаку: минус = расход</option><option value="exp">все строки — расходы</option><option value="inc">все строки — доходы</option></select></div>
     </div>
-    <div id="ww23-csv-prev"></div>
+    <details ${ww23Csv.period?"open":""}><summary>Период выписки ${ww23Csv.bank||""}</summary>
+    <div class="fg-row"><label class="fg">С<input type="date" id="ws-begin" value="${ww23Csv.period?.from||""}"></label>
+    <label class="fg">По<input type="date" id="ws-end" value="${ww23Csv.period?.to||""}"></label></div>
+    <p class="sub">Сверь даты и суммы с банком. Если все строки загружены, указанный период отметится как подтверждённый. Можно оставить обе даты пустыми.</p></details>
+    ${ww23Csv.unread?'<p class="neg">Возможно, пропущено строк · '+ww23Csv.unread+'. Проверь выписку вручную.</p>':""}
+    <div id="ww23-csv-prev" style="overflow:auto"></div>
     <button class="btn btn-primary" style="width:100%;margin-top:10px" onclick="ww23CsvReview()">Далее: проставить категории →</button>`);
+  if(ww23Csv.accountId) document.getElementById("csv-acc").value=ww23Csv.accountId;
   ww23CsvPreview();
 }
 
@@ -9409,8 +9386,15 @@ function ww23CsvReview() {
   if (res.err) { toast(res.err); return; }
   if (!res.out.length) { toast("Нечего импортировать"); return; }
   var acc = document.getElementById("csv-acc").value;
+  const from=document.getElementById("ws-begin")?.value,to=document.getElementById("ws-end")?.value;
+  let period;
+  if (from||to) {
+    if(!WalletStatements.valid(from)||!WalletStatements.valid(to)||from>to||to>todayStr()||
+       res.out.some(t=>t.date<from||t.date>to)) return toast("Проверь период выписки или очисти обе даты");
+    if(!res.skipped && !ww23Csv.unread) period={from,to};
+  }
   ww23Review = {
-    acc: acc, source:ww23Csv.source,
+    acc: acc, source:ww23Csv.source, statement:period, pdf:ww23Csv.src==="pdf",
     skipped: res.skipped,
     items: res.out.map(function (x, i) {
       return {
@@ -9440,7 +9424,7 @@ function ww23ReviewRow(it) {
     '<td class="ww23-rev-date' + (it.noDate ? " ww23-rev-nodate" : "") + '"' +
       (it.noDate ? ' title="Даты не было на снимке — подставлена. Проверьте или задайте дату сверху"' : "") + ">" +
       d[2] + "." + d[1] + (it.noDate ? " ?" : "") + "</td>" +
-    '<td class="ww23-rev-note" title="' + esc(it.note) + '">' + (it.dup ? '<span class="badge amber">' + esc(it.dup) + '</span> ' : "") + esc(it.note || "—") + "</td>" +
+    '<td class="ww23-rev-note" title="' + esc(it.note) + '">' + (it.dup ? '<span class="badge amber">' + esc(it.dup) + '</span> ' : "") + esc(it.note || "—") + (!it.manualCategory && WalletReview.rule(it.note,it.type)?.categoryId===it.categoryId?' <span class="badge">По правилу</span>':"") + "</td>" +
     '<td class="ww23-rev-amt"><span class="ww23-sign" onclick="ww23RevType(' + it.i + ')" title="Переключить доход/расход" style="color:var(--' + (it.type === "income" ? "green" : "red") + ')">' + (it.type === "income" ? "+" : "−") + '</span>' +
       '<input type="text" inputmode="decimal" value="' + it.amount + '" onchange="ww23RevAmt(' + it.i + ',this.value)" title="Сумму можно изменить"' + (it.edited ? ' class="edited"' : '') + '></td>' +
     '<td class="ww23-rev-cat"><select onchange="ww23RevCat(' + it.i + ',this.value)"' + (it.categoryId ? "" : ' class="need"') + ">" + opts + "</select></td>" +
@@ -9500,7 +9484,7 @@ function ww23ReviewModal() {
   var need = r.items.filter(function (x) { return !x.skip && !x.categoryId; }).length;
   var take = r.items.filter(function (x) { return !x.skip; }).length;
   showModal('<div class="mhead"><h3>' + WWI.bank + ' Проверьте операции</h3><button class="x" onclick="closeModal()">✕</button></div>' +
-    '<div class="sub" style="margin-bottom:8px">Ничего не попадёт в приложение, пока вы не нажмёте «Импортировать». Выбранные вручную категории запоминаются. Выберите «На проверку», чтобы учесть сумму сейчас, а категорию уточнить позже. Снимите галочку, чтобы пропустить строку.</div>' +
+    '<div class="sub" style="margin-bottom:8px">Ничего не попадёт в приложение, пока вы не нажмёте «Импортировать». При смене категории обновятся похожие строки с тем же описанием и типом. Ручной выбор сохраняется при импорте. Выберите «На проверку», чтобы учесть сумму сейчас, а категорию уточнить позже. Снимите галочку, чтобы пропустить строку.</div>' +
     '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">' +
       '<button class="btn btn-ghost btn-sm" onclick="ww23RevAll(true)">Выбрать без повторов</button>' +
       '<button class="btn btn-ghost btn-sm" onclick="ww23RevAll(false)">Снять все</button>' +
@@ -9593,7 +9577,7 @@ function ww23RevAmt(i, val) {
 }
 function ww23RevType(i) {
   var it = ww23Review.items[i]; if (!it) return;
-  it.type = it.type === "income" ? "expense" : "income"; it.manualCategory=false; it.planGuess=false;
+  it.type = it.type === "income" ? "expense" : "income"; it.manualCategory=false; it.planGuess=false; it.sameMerchant=false;
   it.categoryId = "";   // категории у доходов и расходов разные — сбрасываем выбор
   if (it.type !== "expense") it.whose = "";   // «чей расход» имеет смысл только у расхода
   ww23RevRedraw();
@@ -9627,6 +9611,15 @@ function ww23RevCat(i, val) {
   var row = document.querySelector('.ww23-rev-row[data-i="' + i + '"]');
   var sel = row && row.querySelector("select");
   if (sel) sel.classList.toggle("need", !val);
+  const key=WalletReview.merchant(it.note);
+  if(key && val && !["__review__","c_credit","c_tr_in","c_tr_out"].includes(val)){
+    for(const peer of ww23Review.items){
+      if(peer.manualCategory || peer.planGuess || peer.type!==it.type || WalletReview.merchant(peer.note)!==key) continue;
+      peer.categoryId=val;peer.guessed=true;peer.sameMerchant=true;
+      const field=document.querySelector('.ww23-rev-row[data-i="'+peer.i+'"] .ww23-rev-cat select');
+      if(field) {field.value=val;field.classList.remove("need");}
+    }
+  }
   ww23RevFoot();
 }
 function ww23RevToggle(i, on) {
@@ -9695,7 +9688,9 @@ function ww23ReviewCommit(r, take, noCat, noWhose) {
     else WalletReview.prepare(tx,x);
     S.transactions.push(tx);
   });
-  wwRecordImport(S.transactions.slice(start),r.fromShot ? "Скриншот" : r.source || "Выписка");
+  wwRecordImport(S.transactions.slice(start),r.fromShot ? "Скриншот" : r.source || "Выписка",
+    r.statement && take.length===r.items.length && take.every(x=>x.date>=r.statement.from && x.date<=r.statement.to)
+      ?{...r.statement,accountId:r.acc}:null);
   save(); closeModal(); render(activePage());
   toast("Импортировано: " + take.length + (noCat ? " · без категории: " + noCat : "") + (noWhose ? " · без «чей»: " + noWhose : ""));
 }
@@ -9706,16 +9701,18 @@ function wwImportKey(x, accountId = x.accountId) {
 }
 function wwCheckImport(r) {
   const history = new Set(S.transactions.map(t=>wwImportKey(t)));
+  const amountKey=t=>[t.date,t.type,Math.round(t.amount*100)].join("|");
+  const similar=r.pdf?new Set(S.transactions.filter(t=>t.accountId===r.acc).map(amountKey)):null;
   const batch = new Set();
   let count = 0;
   for (const x of r.items) {
-    if (!x.manualCategory && !WalletReview.rule(x.note,x.type)) {
+    if (!x.manualCategory && !x.sameMerchant && !WalletReview.rule(x.note,x.type)) {
       if(x.planGuess) { x.categoryId=x.priorCategory; x.planGuess=false; }
       const match = WalletReview.named(x);
       if (match) { x.priorCategory=x.categoryId; x.categoryId=match.categoryId; x.guessed=true; x.planGuess=true; }
     }
     const key = wwImportKey(x,r.acc);
-    const reason = history.has(key) ? "Уже есть" : batch.has(key) ? "Повтор в файле" : "";
+    const reason = history.has(key) ? "Уже есть" : batch.has(key) ? "Повтор в файле" : similar?.has(amountKey(x)) ? "Совпадают дата и сумма" : "";
     batch.add(key);
     // Согласие на повтор относится только к проверенной строке и счёту.
     if (x.matchKey !== key || x.dup !== reason) x.allowRepeat = false;
@@ -9735,13 +9732,13 @@ function ww23CsvParseAll() {
   const sign = document.getElementById("csv-sign").value;
   if (di < 0 || ai < 0) return { err: "Укажите колонки даты и суммы" };
   const { rows, hasHeader } = ww23Csv;
-  const out = []; let skipped = 0;
+  const out = [], history=wwCategoryHistory(); let skipped = 0;
   rows.slice(hasHeader ? 1 : 0).forEach((r) => {
     const date = ww23ParseDate(r[di]); const amt = ww23ParseAmt(r[ai]);
-    if (!date || amt === null || !amt) { skipped++; return; }
+    if (!WalletStatements.valid(date) || amt === null || !amt || !Number.isSafeInteger(Math.round(amt*100))) { skipped++; return; }
     const type = sign === "exp" ? "expense" : sign === "inc" ? "income" : (amt < 0 ? "expense" : "income");
     const note = si >= 0 ? String(r[si] || "").trim() : "";
-    out.push({ date, amount: Math.abs(amt), type, note, categoryId: ww23GuessCat(note, type) });
+    out.push({ date, amount: Math.abs(amt), type, note, categoryId: ww23GuessCat(note, type, history) });
   });
   return { out, skipped };
 }
@@ -9749,8 +9746,9 @@ function ww23CsvPreview() {
   const el = document.getElementById("ww23-csv-prev"); if (!el) return;
   const res = ww23CsvParseAll();
   if (res.err) { el.innerHTML = '<div class="empty">' + res.err + "</div>"; return; }
-  const dups = wwCheckImport({acc:document.getElementById("csv-acc").value, items:res.out});
-  el.innerHTML = '<div class="sub" style="margin:4px 0 6px">Распознано: <b>' + res.out.length + "</b>" + (res.skipped ? " · пропущено строк: " + res.skipped : "") + (dups ? " · возможных повторов (сняты галочки): " + dups : "") + "</div>" +
+  const dups = wwCheckImport({acc:document.getElementById("csv-acc").value, items:res.out,pdf:ww23Csv.src==="pdf"});
+  const sum=type=>res.out.reduce((n,x)=>n+(x.type===type?Math.round(x.amount*100):0),0)/100;
+  el.innerHTML = '<div class="sub">В файле · поступления '+money(sum("income"))+' · расходы '+money(sum("expense"))+'</div><div class="sub" style="margin:4px 0 6px">Распознано: <b>' + res.out.length + "</b>" + (res.skipped ? " · пропущено строк: " + res.skipped : "") + (dups ? " · возможных повторов (сняты галочки): " + dups : "") + "</div>" +
     '<table class="ww23-cmp-table">' + res.out.slice(0, 8).map((x) => {
       const c = cat(x.categoryId) || { icon: "📌", name: "—" };
       return `<tr><td>${x.date}</td><td style="color:var(--${x.type === "income" ? "green" : "red"})">${x.type === "income" ? "+" : "−"}${money(x.amount)}</td><td style="text-align:left">${esc(x.note.slice(0, 24))}</td><td style="text-align:left">${ww28Icon(c.icon,c.name)} ${esc(c.name)}</td></tr>`;
@@ -18256,10 +18254,11 @@ window.ww50DataSignature = ww50DataSignature;
   setTimeout(boot, 1500);
 })();
 </script>
-<link rel="stylesheet" href="./js/planning.css?ww=5.20">
-<script src="./js/finance.js?ww=5.20"></script>
-<script src="./js/planning.js?ww=5.20"></script>
-<link rel="stylesheet" href="./js/outlook.css?ww=5.20">
-<script src="./js/outlook.js?ww=5.20"></script>
+<link rel="stylesheet" href="./js/planning.css?ww=5.25">
+<script src="./js/finance.js?ww=5.25"></script>
+<script src="./js/statements.js?ww=5.25"></script>
+<script src="./js/planning.js?ww=5.25"></script>
+<link rel="stylesheet" href="./js/outlook.css?ww=5.25">
+<script src="./js/outlook.js?ww=5.25"></script>
 </body>
 </html>

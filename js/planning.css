@@ -124,3 +124,6 @@
 .fg-row .fg:has(.ww-picker[open]){min-width:100%}
 .rail-item svg,.bn-item svg,.ww40-tab svg{stroke-width:1.7}
 .btn .wwi{width:1.15em;height:1.15em}
+.wf .wo-fields input[type=date]{min-width:0;width:100%;max-width:100%}
+.wf .wo-fields label{min-width:0}
+.wf .wo-fields{grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr))}

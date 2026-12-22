@@ -88,25 +88,48 @@ const WalletReview = (() => {
       field.oninput();
     });
   }
-  function upload(){
+  function upload(accountId){
     if(isObserver()) return;
     const input=document.createElement("input");
     input.type="file"; input.accept=".pdf,.csv,.txt,.xls,.xlsx";
-    input.onchange=()=>{closeModal();ww23CsvPick(input)};
+    input.onchange=()=>{closeModal();ww23CsvPick(input,typeof accountId==="string"?accountId:undefined)};
     input.click();
   }
+  function merchant(note){
+    // Удаляем только явные служебные хвосты, сохраняя различия между получателями.
+    const raw=String(note||"").replace(/\s*·\s*[^·]+$/u,"").replace(/\.?\s*операция по (?:карте|сч[её]ту).*$/i,"")
+      .replace(/\s+(?:rrn|auth|terminal|терминал|заказ)\s*[:#№-]?\s*\d{4,}\s*$/i,"");
+    const key=norm(raw);
+    return key.length>=3 && /[a-zа-я]/.test(key) && !/^(?:перевод|оплата|списание|пополнение|покупка|сбп)(?: денег| по сбп| картой| на карту)?$/.test(key)?key:"";
+  }
   function rule(note,type) {
-    const key=norm(note);
-    if(!key) return;
-    return (S.merchantRules||[]).find(x=>x.type===type && x.key===key && cat(x.categoryId)?.type===type);
+    const exact=norm(note),key=merchant(note);
+    if(!exact) return;
+    const valid=x=>x.type===type && cat(x.categoryId)?.type===type;
+    const rules=S.merchantRules||[];
+    return rules.find(x=>x.key===exact && valid(x)) || (key?rules.find(x=>x.key===key && valid(x)):undefined);
   }
   function learn(t) {
-    const key=norm(t.note);
-    if(!key || !t.categoryId || t.transfer || ["c_credit","c_tr_in","c_tr_out"].includes(t.categoryId)) return;
+    const key=merchant(t.note);
+    if(!key || cat(t.categoryId)?.type!==t.type || t.transfer || ["c_credit","c_tr_in","c_tr_out"].includes(t.categoryId)) return;
     const rules=S.merchantRules ||= [];
-    const old=rules.find(x=>x.key===key && x.type===t.type);
-    if(old) old.categoryId=t.categoryId;
-    else rules.push({id:uid(),key,type:t.type,categoryId:t.categoryId});
+    const old=rule(t.note,t.type)||rules.find(x=>x.key===key && x.type===t.type);
+    const previous=old?.categoryId, entry=old||{id:uid(),key,type:t.type};
+    entry.categoryId=t.categoryId;
+    if(!old) rules.push(entry);
+    const chosen=t.categoryId;
+    return ()=>{
+      const now=S.merchantRules.find(r=>r.id===entry.id);
+      if(!now || now.categoryId!==chosen) return;
+      if(old) now.categoryId=previous;
+      else S.merchantRules=S.merchantRules.filter(r=>r!==now);
+    };
+  }
+  function correct(old,t){
+    if(old.categoryId===t.categoryId || old.transfer || !old.tags?.includes("импорт")) return;
+    const undo=learn(t);
+    if(undo) delete t.needsReview;
+    return undo;
   }
   function rules() {
     const actions={back:queue};
@@ -117,7 +140,7 @@ const WalletReview = (() => {
       };
       return '<section><b>'+esc(r.key)+'</b><div class="wr-line">'+(r.type==="income"?"Доход":"Расход")+" · "+esc(cat(r.categoryId)?.name||"Категория удалена")+button("Забыть","remove"+i)+'</div></section>';
     }).join("");
-    modal("Правила категорий",button("К проверке","back")+'<p class="sub">При импорте запоминаем выбранную вручную категорию для такого же описания и типа операции. Регистр и знаки препинания не важны. После удаления правила обычные подсказки остаются.</p>'+(cards||"Правил пока нет"));
+    modal("Правила категорий",button("К проверке","back")+'<p class="sub">При импорте и исправлении загруженной операции запоминаем выбранную вручную категорию для такого же описания и типа операции. Регистр и знаки препинания не важны. После удаления правила обычные подсказки остаются.</p>'+(cards||"Правил пока нет"));
     bind(actions);
   }
   function plans(t,index) {
@@ -267,5 +290,5 @@ const WalletReview = (() => {
       (cards.join("")||'<div class="empty">Нет операций для проверки</div>'));
     bind(actions);
   }
-  return {adjustment,reconcile,queue,rule,rules,prepare,named,plans,exact,issues,upload};
+  return {merchant,correct,adjustment,reconcile,queue,rule,rules,prepare,named,plans,exact,issues,upload};
 })();

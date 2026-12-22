@@ -11,7 +11,7 @@ async function run(){
     const file=path.basename(req.url.split("?")[0])||"index.html";
     const type=path.extname(file).slice(1);
     const mime={html:"text/html",js:"text/javascript",css:"text/css",png:"image/png",json:"application/json"}[type];
-    const asset=path.join(__dirname,"..",req.url.startsWith("/js/")?"js":"",file);
+    const asset=path.join(__dirname,"..",req.url.startsWith("/js/pdf/")?"js/pdf":req.url.startsWith("/js/")?"js":"",file);
     if (!mime || !fs.existsSync(asset)) {res.writeHead(404).end();return;}
     let body=fs.readFileSync(asset);
     if(newer && ["sw.js","index.html"].includes(file)){
@@ -57,6 +57,17 @@ async function run(){
     await page.locator("#wf-dash [data-plan=buy]").click({timeout:3000});
     await page.fill("#wf-price","1");
     assert.match(await page.innerText("#wf-result"),/После покупки/);
+    const sample=await browser.newPage();
+    await sample.setContent('<meta charset="utf-8"><p>За период 01.10.2020 — 02.10.2020</p><p>01.10.20 18:02 02.10.20 Кафе −1 000,55 ₽ −1 000,55 ₽</p><p>02.10.20 19:02 Вклад +500,00 ₽</p>');
+    const bytes=await sample.pdf();
+    await sample.close();
+    await page.evaluate(()=>{closeModal();WalletStatements.open()});
+    const chooser=page.waitForEvent("filechooser");
+    await page.click("#ws-upload");
+    await (await chooser).setFiles({name:"sample.pdf",mimeType:"application/pdf",buffer:bytes});
+    await page.waitForSelector("#csv-acc",{timeout:8000});
+    assert.deepEqual(await page.evaluate(()=>[ww23Csv.bank,ww23Csv.period?.from,ww23CsvParseAll().out.map(x=>[x.type,x.amount])]),
+      ["Т-Банк","2020-10-01",[["expense",1000.55],["income",500]]]);
     assert.deepEqual(errors,[]);
     console.log("Повторная загрузка и проверка покупки без сети прошли");
   } finally {server.close();await browser.close();}
