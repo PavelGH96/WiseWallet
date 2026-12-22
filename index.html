@@ -21,10 +21,10 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Manrope:wght@400;500;600;700;800&family=Playfair+Display:wght@500&display=swap" rel="stylesheet">
 <link rel="icon" href="icon-192.png">
-<script src="./js/icons.js?ww=5.15"></script>
-<link rel="stylesheet" href="./js/review.css?ww=5.15">
-<script src="./js/review.js?ww=5.15"></script>
-<script src="./js/ledger.js?ww=5.15"></script>
+<script src="./js/icons.js?ww=5.16"></script>
+<link rel="stylesheet" href="./js/review.css?ww=5.16">
+<script src="./js/review.js?ww=5.16"></script>
+<script src="./js/ledger.js?ww=5.16"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
 <style>
 /* ===== Шрифты и темы перенесены из CRM WiseBase ===== */
@@ -1363,7 +1363,7 @@ body.observer .task-card,.observer .credit-card{cursor:default}
         <input type="file" id="import-file" accept=".json" style="display:none" onchange="importJson(this)">
         <input type="file" id="import-xlsx-file" accept=".xlsx,.xls" style="display:none" onchange="importXlsx(this)">
         <div class="sub" style="margin-top:10px" id="xlsx-status"></div>
-        <div class="sub" style="margin-top:4px">Данные хранятся локально на устройстве и работают офлайн. WiseWallet v<span id="ww-foot-ver">5.15</span></div>
+        <div class="sub" style="margin-top:4px">Данные хранятся локально на устройстве и работают офлайн. WiseWallet v<span id="ww-foot-ver">5.16</span></div>
       </div>
     </div>
   </section>
@@ -4513,6 +4513,9 @@ function _dlgEl() {
 }
 function _dlgClose(val) {
   _dlgEl().classList.remove("open");
+  document.getElementById("ww23-code-box")?.remove();
+  const secret=document.querySelector("#ww-dlg-in[type=password]");
+  if (secret) { secret.value=""; secret.onkeydown=null; document.getElementById("ww-dlg-ok").onclick=null; }
   wwScrollUnlock();
   const r = _dlgResolve; _dlgResolve = null;
   if (_dlgPrevFocus && _dlgPrevFocus.focus) { try { _dlgPrevFocus.focus(); } catch (e) {} }
@@ -7666,7 +7669,7 @@ ww2Notify();
 <script>
 "use strict";
 /* ===================== WiseWallet v2.1: раздел «Пароли» + бейдж версии ===================== */
-const WW_VERSION = "5.15";
+const WW_VERSION = "5.16";
 
 function ww21Migrate() { if (!Array.isArray(S.passwords)) S.passwords = []; }
 ww21Migrate();
@@ -8147,22 +8150,105 @@ const WW23 = { key: null, cache: null };
 function ww23Enabled() { return !!(S.pwVault && S.pwVault.ct); }
 function ww23B64(buf) { let s = ""; const a = new Uint8Array(buf); for (let i = 0; i < a.length; i++) s += String.fromCharCode(a[i]); return btoa(s); }
 function ww23Bytes(b64) { return Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)); }
-async function ww23Derive(pass, saltB64) {
+async function ww23Derive(pass, saltB64, extractable=false) {
   const km = await crypto.subtle.importKey("raw", new TextEncoder().encode(pass), "PBKDF2", false, ["deriveKey"]);
-  return crypto.subtle.deriveKey({ name: "PBKDF2", salt: ww23Bytes(saltB64), iterations: 150000, hash: "SHA-256" }, km, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+  return crypto.subtle.deriveKey({ name: "PBKDF2", salt: ww23Bytes(saltB64), iterations: 150000, hash: "SHA-256" }, km, { name: "AES-GCM", length: 256 }, extractable, ["encrypt", "decrypt"]);
+}
+async function ww23Read(key, vault) {
+  const pt = await crypto.subtle.decrypt({name:"AES-GCM",iv:ww23Bytes(vault.iv)},key,ww23Bytes(vault.ct));
+  const rows = JSON.parse(new TextDecoder().decode(pt));
+  if (!Array.isArray(rows)) throw Error("Invalid vault");
+  return rows;
+}
+async function ww23Encrypt(key, rows, salt) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({name:"AES-GCM",iv},key,new TextEncoder().encode(JSON.stringify(rows)));
+  return {v:1,salt,iv:ww23B64(iv),ct:ww23B64(ct)};
+}
+function ww23Current(vault, key) {
+  return WW23.key === key && vault.ct === S.pwVault?.ct && vault.salt === S.pwVault.salt &&
+    vault.recovery?.ct === S.pwVault.recovery?.ct;
 }
 async function ww23Seal() {
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, WW23.key, new TextEncoder().encode(JSON.stringify(WW23.cache || [])));
-  S.pwVault = { v: 1, salt: S.pwVault.salt, iv: ww23B64(iv), ct: ww23B64(ct) };
+  const vault=S.pwVault, key=WW23.key;
+  if (!key || WW23.salt!==vault.salt || !WW23.cache) throw Error("Vault changed");
+  const next=await ww23Encrypt(key,WW23.cache,vault.salt);
+  if (!ww23Current(vault,key)) throw Error("Vault changed");
+  if (vault.recovery) next.recovery=vault.recovery;
+  S.pwVault=next;
 }
 async function ww23OpenVault(pass) {
+  const vault=S.pwVault, before=WW23.key;
   try {
-    const key = await ww23Derive(pass, S.pwVault.salt);
-    const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: ww23Bytes(S.pwVault.iv) }, key, ww23Bytes(S.pwVault.ct));
-    WW23.key = key; WW23.cache = JSON.parse(new TextDecoder().decode(pt));
+    const key=await ww23Derive(pass,vault.salt);
+    const rows=await ww23Read(key,vault);
+    if (!ww23Current(vault,before)) return false;
+    Object.assign(WW23,{key,cache:rows,salt:vault.salt});
     return true;
-  } catch (e) { return false; }
+  } catch { return false; }
+}
+const ww23Normalize = v => v.replace(/[\s-]/g,"").toLowerCase();
+async function ww23RecoveryKey(code,usage) {
+  const hex=ww23Normalize(code);
+  if (!/^[a-f0-9]{64}$/.test(hex)) throw Error("Invalid code");
+  const raw=Uint8Array.from(hex.match(/../g),v=>parseInt(v,16));
+  return crypto.subtle.importKey("raw",raw,"AES-GCM",false,[usage]);
+}
+async function ww23SetupCode() {
+  const vault=S.pwVault, before=WW23.key;
+  if (!before || isObserver()) return;
+  const pass=await wwPrompt("Подтверди мастер-пароль.",{type:"password",title:"Резервный код",okText:"Далее"});
+  if (!pass || !ww23Current(vault,before)) return;
+  try {
+    // Только временный ключ для wrapKey. Ключ открытой сессии остаётся неизвлекаемым.
+    const temp=await ww23Derive(pass,vault.salt,true);
+    await ww23Read(temp,vault);
+    const hex=Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,"0")).join("");
+    const iv=crypto.getRandomValues(new Uint8Array(12));
+    const key=await ww23RecoveryKey(hex,"wrapKey");
+    const wrapped=await crypto.subtle.wrapKey("raw",temp,key,{name:"AES-GCM",iv});
+    if (!ww23Current(vault,before)) return;
+    const pending=wwPrompt("Сохрани код отдельно от WiseWallet. Он даёт доступ ко всем паролям. Для подтверждения вставь сохранённый код ниже.",{
+      title:"Сохрани резервный код",type:"password",placeholder:"Вставь код целиком",okText:"Активировать",
+      hint:vault.recovery?"После активации прежний код для текущего хранилища перестанет действовать.":"Код показывается один раз.",
+      validate:v=>ww23Normalize(v)===hex?"":"Проверь код"});
+    const display=document.createElement("code");
+    display.id="ww23-code";
+    display.style.cssText="display:block;user-select:all;-webkit-user-select:all;overflow-wrap:anywhere;padding:12px;background:var(--bg);margin-bottom:12px;font-size:15px";
+    display.textContent=hex.match(/.{8}/g).join("-").toUpperCase();
+    const box=document.createElement("div"), copy=document.createElement("button");
+    box.id="ww23-code-box";
+    copy.className="btn btn-ghost btn-sm";
+    copy.style.marginBottom="10px";
+    copy.textContent="Скопировать код";
+    copy.onclick=async()=>{
+      try {
+        await navigator.clipboard.writeText(display.textContent);
+        copy.textContent="Скопировано";
+      } catch { copy.textContent="Выдели и скопируй код вручную"; }
+    };
+    box.append(display,copy);
+    document.getElementById("ww-dlg-in").before(box);
+    const confirm=await pending;
+    if (!confirm || isObserver()) return;
+    if (!ww23Current(vault,before)) return toast("Хранилище изменилось. Создай код заново");
+    S.pwVault={...vault,recovery:{iv:ww23B64(iv),ct:ww23B64(wrapped)}};
+    save();renderPasswords();toast("Резервный код активирован");
+  } catch { toast("Код не создан. Проверь мастер-пароль"); }
+}
+async function ww23Recover() {
+  const vault=S.pwVault;
+  if (WW23.key || isObserver()) return;
+  if (!vault?.recovery) return wwConfirm("Код ещё не создан. Если «Пароли» открыты на другом устройстве, смени там мастер-пароль кнопкой с ключом. Иначе для доступа понадобится прежний мастер-пароль. Сброс пароля аккаунта не откроет записи.",{title:"Как вернуть доступ",okText:"Понятно"});
+  const code=await wwPrompt("Введи резервный код, сохранённый при настройке восстановления.",{title:"Забыли мастер-пароль?",type:"password",okText:"Далее"});
+  if (!code || !ww23Current(vault,null)) return;
+  try {
+    const key=await ww23RecoveryKey(code,"unwrapKey");
+    const old=await crypto.subtle.unwrapKey("raw",ww23Bytes(vault.recovery.ct),key,
+      {name:"AES-GCM",iv:ww23Bytes(vault.recovery.iv)},"AES-GCM",false,["decrypt"]);
+    const rows=await ww23Read(old,vault);
+    if (ww23Current(vault,null)) await ww23Replace(vault,null,rows);
+  } catch { toast("Не удалось восстановить доступ. Проверь резервный код"); }
 }
 function ww23PW() { return ww23Enabled() ? WW23.cache : S.passwords; }
 async function ww23Persist() { if (ww23Enabled() && WW23.key) await ww23Seal(); save(); }
@@ -8174,7 +8260,7 @@ async function ww23Enable() {
   if (isObserver()) return false;
   if (!window.crypto || !crypto.subtle) { toast("Шифрование не поддерживается этим браузером"); return false; }
   const p1 = await wwPrompt("Минимум 8 символов.", { title: "Мастер-пароль шифрования", type: "password", okText: "Далее",
-    hint: "Запишите его отдельно: без мастер-пароля восстановить пароли невозможно — ни из облака, ни через поддержку.",
+    hint: "Сохрани мастер-пароль отдельно. После включения шифрования создай резервный код во вкладке «Пароли». Без обоих доступ будет потерян.",
     validate: (v) => (v && v.length >= 8) ? "" : "Минимум 8 символов" });
   if (p1 === null) return false;
   if (p1.length < 8) { toast("Минимум 8 символов"); return false; }
@@ -8182,11 +8268,13 @@ async function ww23Enable() {
     validate: (v) => v === p1 ? "" : "Пароли не совпадают" });
   if (p2 !== p1) { toast("Пароли не совпадают"); return false; }
   const salt = ww23B64(crypto.getRandomValues(new Uint8Array(16)));
-  WW23.key = await ww23Derive(p1, salt);
-  WW23.cache = S.passwords || [];
-  S.pwVault = { v: 1, salt, iv: "", ct: "" };
-  S.passwords = [];
-  await ww23Seal(); save(); renderPasswords();
+  const key=await ww23Derive(p1,salt), cache=S.passwords || [];
+  const next=await ww23Encrypt(key,cache,salt);
+  if (ww23Enabled() || isObserver()) return false;
+  Object.assign(WW23,{key,cache,salt});
+  S.pwVault=next;
+  S.passwords=[];
+  save(); renderPasswords();
   toast("Пароли зашифрованы (AES-256)");
   return true;
 }
@@ -8206,16 +8294,23 @@ async function ww23Unlock() {
 }
 function ww23LockNow() { WW23.key = null; WW23.cache = null; renderPasswords(); }
 async function ww23ChangeMp() {
-  if (!WW23.key) return;
-  const p1 = await wwPrompt("Минимум 8 символов.", { title: "Новый мастер-пароль", type: "password", okText: "Далее",
+  if (!WW23.key || isObserver()) return;
+  await ww23Replace(S.pwVault,WW23.key,WW23.cache);
+}
+async function ww23Replace(vault,before,rows) {
+  if (!rows || (before && WW23.salt!==vault.salt)) return;
+  const p1 = await wwPrompt("Минимум 8 символов. После смены пароля создай новый резервный код. Прежний код перестанет действовать.", { title: "Новый мастер-пароль", type: "password", okText: "Далее",
     validate: (v) => (v && v.length >= 8) ? "" : "Минимум 8 символов" }); if (p1 === null) return;
   if (p1.length < 8) { toast("Минимум 8 символов"); return; }
   const p2 = await wwPrompt("", { title: "Повторите новый мастер-пароль", type: "password", okText: "Сменить",
     validate: (v) => v === p1 ? "" : "Пароли не совпадают" }); if (p2 === null) return;
   const salt = ww23B64(crypto.getRandomValues(new Uint8Array(16)));
-  WW23.key = await ww23Derive(p1, salt);
-  S.pwVault.salt = salt;
-  await ww23Seal(); save(); toast("Мастер-пароль изменён");
+  const key=await ww23Derive(p1,salt);
+  const next=await ww23Encrypt(key,rows,salt);
+  if (isObserver() || !ww23Current(vault,before)) return toast("Хранилище изменилось. Повтори попытку");
+  Object.assign(WW23,{key,cache:rows,salt});
+  S.pwVault=next;
+  save(); renderPasswords(); toast("Мастер-пароль изменён. Создай новый резервный код");
 }
 function ww23FillToolbar() {
   const el = document.getElementById("ww23-enc-btns"); if (!el) return;
@@ -8225,6 +8320,8 @@ function ww23FillToolbar() {
 }
 const _renderPasswords23 = renderPasswords;
 renderPasswords = function () {
+  document.getElementById("ww23-recovery")?.remove();
+  if (WW23.key && WW23.salt!==S.pwVault?.salt) { WW23.key=null; WW23.cache=null; }
   /* v4.42: раздел «Пароли» с некоторых пор живёт вкладкой внутри «Хранилища»
      (#ww40-panel-passwords), а не отдельной страницей #page-passwords — той
      в DOM вообще нет. Старый поиск не находил панель, функция выходила на
@@ -8240,11 +8337,20 @@ renderPasswords = function () {
     document.getElementById("pass-cats").innerHTML = "";
     const el = document.getElementById("pass-list");
     el.className = "card";
-    el.innerHTML = '<div class="empty"><div class="big">' + WW28_ICONS.lock + '</div>Раздел зашифрован (AES-256).<div style="max-width:300px;margin:12px auto 0;display:flex;gap:8px"><input id="ww23-mp" type="password" placeholder="Мастер-пароль" autocomplete="off" style="flex:1" onkeydown="if(event.key===&quot;Enter&quot;)ww23Unlock()"><button class="btn btn-primary" onclick="ww23Unlock()">Открыть</button></div><div class="sub" id="ww23-unlock-msg" style="margin-top:8px;color:var(--red)"></div></div>';
+    el.innerHTML = '<div class="empty"><div class="big">' + WW28_ICONS.lock + '</div>Раздел зашифрован (AES-256).<div style="max-width:300px;margin:12px auto 0;display:flex;gap:8px"><input id="ww23-mp" type="password" placeholder="Мастер-пароль" autocomplete="off" style="flex:1;min-width:0" onkeydown="if(event.key===&quot;Enter&quot;)ww23Unlock()"><button class="btn btn-primary" onclick="ww23Unlock()">Открыть</button></div><div class="sub" id="ww23-unlock-msg" style="margin-top:8px;color:var(--red)"></div></div>';
+    if (!isObserver()) el.querySelector(".empty").insertAdjacentHTML("beforeend",'<button class="btn btn-ghost btn-sm" onclick="ww23Recover()">Забыли мастер-пароль?</button>');
     wwFocus("ww23-mp");
     return;
   }
-  if (ww23Enabled()) { const tmp = S.passwords; S.passwords = WW23.cache; try { _renderPasswords23(); } finally { S.passwords = tmp; } }
+  if (ww23Enabled()) {
+    const tmp = S.passwords; S.passwords = WW23.cache;
+    try { _renderPasswords23(); } finally { S.passwords = tmp; }
+    const active=!!S.pwVault.recovery;
+    if (!isObserver()) document.getElementById("pass-list").insertAdjacentHTML("beforebegin",
+      '<div class="card" id="ww23-recovery" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px"><div style="flex:1;min-width:150px">'+
+      (active?'Резервный код активен':'Если забудешь мастер-пароль, для доступа понадобится резервный код.')+
+      '</div><button class="btn btn-ghost btn-sm" onclick="ww23SetupCode()">'+(active?'Заменить код':'Создать резервный код')+'</button></div>');
+  }
   else {
     _renderPasswords23();
     /* v4.44: если в хранилище уже лежат незашифрованные записи — говорим об
@@ -8323,7 +8429,7 @@ delPass = function (id) {
   });
 };
 const _ww2Lock23 = ww2Lock;
-ww2Lock = function () { WW23.key = null; WW23.cache = null; _ww2Lock23(); };
+ww2Lock = function () { if (document.getElementById("ww23-code-box") || document.querySelector("#ww-dlg-ov.open #ww-dlg-in[type=password]")) _dlgClose(null); WW23.key = null; WW23.cache = null; _ww2Lock23(); };
 
 /* ---------- 2. Операции: поиск за всё время + счётчик ---------- */
 let ww23OpsAll = false;
@@ -17989,10 +18095,10 @@ window.ww50DataSignature = ww50DataSignature;
   setTimeout(boot, 1500);
 })();
 </script>
-<link rel="stylesheet" href="./js/planning.css?ww=5.15">
-<script src="./js/finance.js?ww=5.15"></script>
-<script src="./js/planning.js?ww=5.15"></script>
-<link rel="stylesheet" href="./js/outlook.css?ww=5.15">
-<script src="./js/outlook.js?ww=5.15"></script>
+<link rel="stylesheet" href="./js/planning.css?ww=5.16">
+<script src="./js/finance.js?ww=5.16"></script>
+<script src="./js/planning.js?ww=5.16"></script>
+<link rel="stylesheet" href="./js/outlook.css?ww=5.16">
+<script src="./js/outlook.js?ww=5.16"></script>
 </body>
 </html>
