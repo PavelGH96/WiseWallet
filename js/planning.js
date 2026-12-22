@@ -16,8 +16,8 @@
     showModal(`<div class="mhead"><h3>${title}</h3><button class="x" aria-label="Закрыть" onclick="closeModal()">×</button></div><div class="wf">${body}</div>`);
   }
 
-  function forecast() {
-    const today = todayStr(), month = today.slice(0,7), end = F.plus(today,89);
+  function forecast(length=90, percent=100) {
+    const today = todayStr(), month = today.slice(0,7), end = F.plus(today,length-1);
     const events = [], active = new Set(S.accounts.filter(a=>accVisibleFor(a,month)).map(a=>a.id));
     const add = (date, name, amount, kind) => {
       if (date <= end && amount) events.push({date:date < today ? today : date, name, amount, kind});
@@ -41,7 +41,7 @@
       for (const r of S.recurring) {
         if (r.type !== "income" || S.skipped?.[r.id+":"+ym]) continue;
         const date = ym+"-"+String(Math.min(+r.day||1,ww316DimOf(ym))).padStart(2,"0");
-        const amount = wwRecurIncomeAmount(r,ym);
+        const amount = Math.round(F.cents(wwRecurIncomeAmount(r,ym))*percent/100)/100;
         // Просроченное поступление не считаем деньгами в наличии.
         if (date > today && amount > 0) add(date,wwPlanExtra(r,ym) ? r.name+" + "+(cat(r.planExtra)?.name||"") : r.name,Math.max(0,amount-wwRecurEffectivePosted(r,ym,index)),"ожидается");
       }
@@ -58,6 +58,7 @@
         `<small class="${r.change<0?"neg":"pos"}">${r.change>0?"+":""}${rub(r.change)}</small>${rub(r.after)}`,r.after<0?"neg":"")).join("") ||
         '<p class="sub">На ближайшие 90 дней событий нет. Добавьте плановые платежи в «Доходы и расходы».</p>');
   }
+  actions.outlook = () => WalletOutlook.open();
   actions.calendar = () => {
     const d = forecast();
     modal("Движение денег · 90 дней",timeline(d,F.outlook(d)));
@@ -126,9 +127,9 @@
       html += target ? `<details><summary>Подушка · ${(o.savings/o.essential).toFixed(1).replace(".",",")} из ${o.months} мес.</summary><progress max="${target}" value="${o.savings}"></progress>${line("Накоплено",money(o.savings))}${line("До цели",money(Math.max(0,target-o.savings)))}</details>` : button("Настроить подушку","configure");
     }
     if (!html && o.buy===false) {host.hidden=true;return;}
-    host.innerHTML = html + '<div class="wf-actions">'+button("Календарь","calendar")+button("Семья","family")+(o.buy!==false?button("Проверить покупку","buy"):"")+'</div>';
+    host.innerHTML = html + '<div class="wf-actions">'+button("Прогноз","outlook")+button("Календарь","calendar")+button("Семья","family")+(o.buy!==false?button("Проверить покупку","buy"):"")+'</div>';
   }
-  const screens = {dashboard, calendar:()=>{id("wf-cal").innerHTML=button("Движение денег на 90 дней","calendar");},
+  const screens = {dashboard, calendar:()=>{id("wf-cal").innerHTML='<div class="wf-actions">'+button("Прогноз до года","outlook")+button("Движение денег на 90 дней","calendar")+"</div>";},
     settings:()=>{id("wf-settings").innerHTML=button("Лимит, резерв и блоки дашборда","configure");}};
   function analytics() {
     const range = ww26RangeFor(ww26Period()), today=todayStr();
