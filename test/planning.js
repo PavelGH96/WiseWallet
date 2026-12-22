@@ -156,6 +156,23 @@ async function run() {
       return results;
     });
     assert.deepEqual(reminders,[[1000],[750],[],0,"",[1000],[300],[1000],0]);
+    const checkMortgage = async (day,amount,expected)=>{
+      await page.clock.setFixedTime(new Date(2026,11,day,12));
+      const actual=await page.evaluate(amount=>{
+        const c={id:"m",name:"Ипотека",status:"active",payDay:23,payment:26942};
+        S.credits=[c]; S.ww30Cr={}; S.skipped={}; S.recurring=[];
+        S.transactions=amount?[{date:"2026-12-17",type:"expense",creditId:c.id,categoryId:"c_credit",amount}]:[];
+        renderReminders();
+        const notices=ww331Notifs().filter(n=>n.title===c.name && n.key.endsWith("2026-12"));
+        return [document.getElementById("dash-reminders").textContent.includes(c.name),
+          isOverdue(c), notices.map(n=>n.amount.replace(/[^0-9,]/g,"")),ww30Data("2026-12").cr[0].paid];
+      },amount);
+      assert.deepEqual(actual,expected,"Mortgage "+day+" / "+amount);
+    };
+    for(const day of [21,23,24]) await checkMortgage(day,26942,[false,false,[],true]);
+    await checkMortgage(23,0,[true,false,[],false]);
+    await checkMortgage(24,10000,[false,true,["16942"],false]);
+    await checkMortgage(24,0,[false,true,["26942"],false]);
     assert.deepEqual(errors,[]);
     console.log("Проверки финансового плана прошли");
   } finally { await browser.close(); }

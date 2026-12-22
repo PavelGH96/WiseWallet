@@ -1,6 +1,6 @@
 /* WiseWallet service worker: network-first для HTML (свежая версия сразу) + cache-first для ассетов + web push */
-const CACHE = "wisewallet-v5.02";
-const ASSETS = ["./js/icons.js?ww=5.02", "./js/ledger.js?ww=5.02", "./js/planning.css?ww=5.02", "./js/finance.js?ww=5.02", "./js/planning.js?ww=5.02", "./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png", "./icon-192-maskable.png", "./icon-512-maskable.png", "./apple-touch-icon.png"];
+const CACHE = "wisewallet-v5.03";
+const ASSETS = ["./js/icons.js?ww=5.03", "./js/ledger.js?ww=5.03", "./js/planning.css?ww=5.03", "./js/finance.js?ww=5.03", "./js/planning.js?ww=5.03", "./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png", "./icon-192-maskable.png", "./icon-512-maskable.png", "./apple-touch-icon.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS).catch(() => {})).then(() => self.skipWaiting()));

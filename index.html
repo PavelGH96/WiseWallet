@@ -21,8 +21,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Manrope:wght@400;500;600;700;800&family=Playfair+Display:wght@500&display=swap" rel="stylesheet">
 <link rel="icon" href="icon-192.png">
-<script src="./js/icons.js?ww=5.02"></script>
-<script src="./js/ledger.js?ww=5.02"></script>
+<script src="./js/icons.js?ww=5.03"></script>
+<script src="./js/ledger.js?ww=5.03"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
 <style>
 /* ===== Шрифты и темы перенесены из CRM WiseBase ===== */
@@ -1349,7 +1349,7 @@ body.observer .task-card,.observer .credit-card{cursor:default}
         <input type="file" id="import-file" accept=".json" style="display:none" onchange="importJson(this)">
         <input type="file" id="import-xlsx-file" accept=".xlsx,.xls" style="display:none" onchange="importXlsx(this)">
         <div class="sub" style="margin-top:10px" id="xlsx-status"></div>
-        <div class="sub" style="margin-top:4px">Данные хранятся локально на устройстве и работают офлайн. WiseWallet v<span id="ww-foot-ver">5.02</span></div>
+        <div class="sub" style="margin-top:4px">Данные хранятся локально на устройстве и работают офлайн. WiseWallet v<span id="ww-foot-ver">5.03</span></div>
       </div>
     </div>
   </section>
@@ -2239,14 +2239,14 @@ function nextPayDate(c) {
   if (d < new Date(now.getFullYear(), now.getMonth(), now.getDate())) { m++; if (m > 11) { m = 0; y++; } dim = new Date(y, m + 1, 0).getDate(); d = new Date(y, m, Math.min(c.payDay, dim)); }
   return d;
 }
-function isOverdue(c) {
-  if (c.status !== "active" || !c.payDay) return false;
-  const now = new Date();
-  const dim = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-  const thisMonthPay = new Date(now.getFullYear(), now.getMonth(), Math.min(c.payDay, dim));
-  if (now < thisMonthPay) return false;
-  const cutoff = ymdLocal(thisMonthPay);
-  return !S.transactions.some((t) => ww44IsCreditTx(t, c) && t.date >= cutoff);
+function overdueCreditAmount(c, ym = todayStr().slice(0,7)) {
+  if (c.status !== "active" || !c.payDay) return 0;
+  // День платежа включительно. Учитываем и суммы, внесённые до него.
+  const due = ym + "-" + String(Math.min(+c.payDay, ww316DimOf(ym))).padStart(2,"0");
+  return due < todayStr() ? wwReminderBalance(c,"credit",ym) : 0;
+}
+function isOverdue(c, ym) {
+  return overdueCreditAmount(c, ym) > 0;
 }
 function balance(asOf = todayStr()) {
   const totals = new Map();
@@ -2924,7 +2924,7 @@ function creditCardHtml(c) {
   const paidShare = (() => { if (c.start && c.end) { const s = new Date(c.start).getTime(), e = new Date(c.end).getTime(); if (e > s) return Math.max(0, Math.min(1, (Date.now() - s) / (e - s))); } const o = Math.max(+c.balanceFull || 0, +c.initial || 0, +c.balance || 0); return o > 0 ? Math.max(0, Math.min(1, 1 - (+c.balance || 0) / o)) : 0; })();
   const next = nextPayDate(c);
   const _cd = crPeriodPayDate(c) || next;
-  const overdue = c.status === "active" && !p.grace && isOverdue(c);
+  const overdue = c.status === "active" && !p.grace && isOverdue(c,ww30PageYm(crPeriod()));
   // Тот же переключатель, что и в списочном виде и на дашборде — пишет в то
   // же самое S.ww30Cr/S.posted, поэтому статус синхронизирован везде.
   let paySwitchHtml = "";
@@ -2970,7 +2970,7 @@ function creditRow(c) {
   const p = ww316CrPay(c, ww30PageYm(crPeriod()));
   const next = nextPayDate(c);
   const _cd = crPeriodPayDate(c) || next;
-  const overdue = c.status === "active" && !p.grace && isOverdue(c);
+  const overdue = c.status === "active" && !p.grace && isOverdue(c,ww30PageYm(crPeriod()));
   const paidShare = (() => { if (c.start && c.end) { const s = new Date(c.start).getTime(), e = new Date(c.end).getTime(); if (e > s) return Math.max(0, Math.min(1, (Date.now() - s) / (e - s))); } const o = Math.max(+c.balanceFull || 0, +c.initial || 0, +c.balance || 0); return o > 0 ? Math.max(0, Math.min(1, 1 - (+c.balance || 0) / o)) : 0; })();
   const paidPct = Math.round(paidShare * 100);
   const statusTag = c.status === "closed" ? '<span class="badge green">закрыт</span>' : p.grace ? '<span class="badge amber">льготный</span>' : overdue ? '<span class="badge amber">просрочен</span>' : '<span class="badge blue">активен</span>';
@@ -7532,7 +7532,7 @@ ww2Notify();
 <script>
 "use strict";
 /* ===================== WiseWallet v2.1: раздел «Пароли» + бейдж версии ===================== */
-const WW_VERSION = "5.02";
+const WW_VERSION = "5.03";
 
 function ww21Migrate() { if (!Array.isArray(S.passwords)) S.passwords = []; }
 ww21Migrate();
@@ -10855,8 +10855,10 @@ function ww331Notifs() {
     });
   });
   try {
-    S.credits.filter((c) => c.status === "active" && isOverdue(c)).forEach((c) => {
-      out.push({ key: "overdue:" + c.id + ":" + ym, icon: "🔴", title: c.name, sub: "Платёж просрочен", amount: money(currentPayment(c).amount), page: "credits", urgent: true, sort: 0 });
+    S.credits.forEach((c) => {
+      const remaining = overdueCreditAmount(c,ym);
+      if (!remaining) return;
+      out.push({ key: "overdue:" + c.id + ":" + ym, icon: "🔴", title: c.name, sub: "Платёж просрочен", amount: money(remaining), page: "credits", urgent: true, sort: 0 });
     });
   } catch (e) {}
   try {
@@ -17813,8 +17815,8 @@ window.ww50DataSignature = ww50DataSignature;
   setTimeout(boot, 1500);
 })();
 </script>
-<link rel="stylesheet" href="./js/planning.css?ww=5.02">
-<script src="./js/finance.js?ww=5.02"></script>
-<script src="./js/planning.js?ww=5.02"></script>
+<link rel="stylesheet" href="./js/planning.css?ww=5.03">
+<script src="./js/finance.js?ww=5.03"></script>
+<script src="./js/planning.js?ww=5.03"></script>
 </body>
 </html>
