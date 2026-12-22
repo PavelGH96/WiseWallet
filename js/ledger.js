@@ -20,6 +20,7 @@ function ledgerIndex(transactions, from, through) {
       let total=0;
       for (const a of accounts) {
         if (!accVisibleFor(a,ym)) continue;
+        total+=WalletReview.adjustment(a.id,date);
         if (!a.balance0From || a.balance0From<=date) total+=+a.balance0||0;
         for (const [month,values] of changes) if (month<=ym) total+=values.get(a.id)||0;
       }

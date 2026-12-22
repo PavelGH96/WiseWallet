@@ -21,8 +21,10 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Manrope:wght@400;500;600;700;800&family=Playfair+Display:wght@500&display=swap" rel="stylesheet">
 <link rel="icon" href="icon-192.png">
-<script src="./js/icons.js?ww=5.05"></script>
-<script src="./js/ledger.js?ww=5.05"></script>
+<script src="./js/icons.js?ww=5.10"></script>
+<link rel="stylesheet" href="./js/review.css?ww=5.10">
+<script src="./js/review.js?ww=5.10"></script>
+<script src="./js/ledger.js?ww=5.10"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
 <style>
 /* ===== Шрифты и темы перенесены из CRM WiseBase ===== */
@@ -1211,6 +1213,11 @@ body.observer .task-card,.observer .credit-card{cursor:default}
   <!-- ================= OPERATIONS ================= -->
   <section class="page" id="page-ops">
     <div class="page-head"><h1>Операции</h1><div style="display:flex;gap:8px"><span id="view-btn-ops"></span><button class="btn btn-primary ww44-dup-add" onclick="openTxModal()">+ Операция</button></div></div>
+    <div class="wr-tools">
+      <button class="btn btn-ghost btn-sm" onclick="WalletReview.reconcile()">Сверка</button>
+      <button class="btn btn-ghost btn-sm" onclick="WalletReview.queue()">На проверку</button>
+      <button class="btn btn-ghost btn-sm" onclick="WalletReview.upload()">Выписка</button>
+    </div>
     <div class="toolbar">
       <span class="ww319-per"><button class="ww31-navm" onclick="opsShiftMonth(-1)" title="Предыдущий месяц">◀</button><input type="month" id="ops-month" class="ww319-hidden-inp" onchange="renderOps()"><button id="ops-period-btn" class="ww319-pill" onclick="ww319OpsSheet()" title="Выбрать месяц">Месяц ▾</button><button class="ww31-navm" onclick="opsShiftMonth(1)" title="Следующий месяц">▶</button></span>
       <button class="btn btn-ghost btn-sm ww404-filters-btn" onclick="ww404OpsFilters()" aria-expanded="false" aria-controls="ops-filters">Фильтры <span id="ops-filters-n"></span></button>
@@ -1350,7 +1357,7 @@ body.observer .task-card,.observer .credit-card{cursor:default}
         <input type="file" id="import-file" accept=".json" style="display:none" onchange="importJson(this)">
         <input type="file" id="import-xlsx-file" accept=".xlsx,.xls" style="display:none" onchange="importXlsx(this)">
         <div class="sub" style="margin-top:10px" id="xlsx-status"></div>
-        <div class="sub" style="margin-top:4px">Данные хранятся локально на устройстве и работают офлайн. WiseWallet v<span id="ww-foot-ver">5.05</span></div>
+        <div class="sub" style="margin-top:4px">Данные хранятся локально на устройстве и работают офлайн. WiseWallet v<span id="ww-foot-ver">5.10</span></div>
       </div>
     </div>
   </section>
@@ -1609,7 +1616,7 @@ function ww44MergeSettings(incoming, local) {
    занят test/merge.js.                                                     */
 
 /* Коллекции-списки: массивы записей с полем id. */
-var WW45_LISTS = ["importBatches", "accounts", "categories", "transactions", "credits", "recurring",
+var WW45_LISTS = ["bankChecks", "merchantRules", "importBatches", "accounts", "categories", "transactions", "credits", "recurring",
                   "budgets", "goals", "tasks", "links", "notes", "noteFolders", "passwords"];
 /* Коллекции-словари: ключ → значение. Ключи вида "recurringId:ГГГГ-ММ"
    независимы по смыслу (оплата коммуналки в ноябре ничего не знает про
@@ -2252,7 +2259,7 @@ function isOverdue(c, ym) {
 function balance(asOf = todayStr()) {
   const totals = new Map();
   for (const a of S.accounts) if (accVisibleFor(a, asOf.slice(0,7))) {
-    totals.set(a.id, a.balance0From && a.balance0From>asOf ? 0 : +a.balance0||0);
+    totals.set(a.id, (a.balance0From && a.balance0From>asOf ? 0 : +a.balance0||0) + WalletReview.adjustment(a.id,asOf));
   }
   for (const t of S.transactions) if (t.date<=asOf && totals.has(t.accountId)) {
     totals.set(t.accountId, totals.get(t.accountId)+(t.type==="income"?+t.amount:-t.amount));
@@ -2285,7 +2292,7 @@ function capitalSparklineSeries() {
   for (let i = 5; i >= 0; i--) {
     const cutoffDate = new Date(now.getFullYear(), now.getMonth() - i + 1, 0);
     const cutoff = ymdLocal(cutoffDate);
-    let bal = base;
+    let bal = base + S.accounts.reduce((n,a)=>n+(a.archived?0:WalletReview.adjustment(a.id,cutoff)),0);
     for (const t of sorted) { if (t.date > cutoff) break; bal += t.type === "income" ? +t.amount : -t.amount; }
     pts.push(bal - debt);
   }
@@ -2366,14 +2373,14 @@ function dismissReminder(key) {
   renderReminders();
 }
 // Для досрочных оплат берём месяц по графику, даже на границе года.
-function wwReminderBalance(item, kind, ym) {
+function wwReminderBalance(item, kind, ym, index) {
   const credit = kind === "credit";
   if (S.skipped?.[(credit ? "cr" : "") + item.id + ":" + ym]) return 0;
   if (credit && ((item.start && item.start.slice(0,7)>ym) || (item.end && item.end.slice(0,7)<ym))) return 0;
   const full = credit ? ww316CrPay(item,ym).amount :
     kind === "recur-inc" ? wwRecurIncomeAmount(item,ym) : +item.amount;
   if (!(full > 0)) return 0;
-  const posted = credit ? wwCreditEffectivePosted(item,ym) : wwRecurEffectivePosted(item,ym);
+  const posted = credit ? wwCreditEffectivePosted(item,ym,index) : wwRecurEffectivePosted(item,ym,index);
   return ww30IsPaid(posted,full) ? 0 : Math.round((full-posted)*100)/100;
 }
 function upcomingReminders(days) {
@@ -4031,18 +4038,23 @@ async function wwCancelImport(id) {
   const {rows,edited} = wwBatchRows(batch,new Map(S.transactions.map(t=>[t.id,t])));
   if (!rows.length) return wwImportHistory();
   const ids = new Set(rows.map(t=>t.id));
-  const stamp = ww45Stable(rows);
+  const stamp = ww45Stable(wwSelectedWithTransfers(ids));
   const message = batch.source+" · "+batch.accounts.join(", ")+". Будет удалено операций: "+ids.size+"."+
     (edited.length?" В том числе изменённых после загрузки: "+edited.length+".":"")+" Остальные операции сохранятся.";
   if (!await wwConfirm(message,{title:"Отменить импорт?",okText:"Отменить импорт",cancelText:"Оставить",danger:true})) return;
   if (isObserver()) return;
-  const current = wwBatchRows(batch,new Map(S.transactions.map(t=>[t.id,t]))).rows;
+  const current = wwSelectedWithTransfers(ids);
   if (batch!==S.importBatches?.find(b=>b.id===id) || stamp!==ww45Stable(current) ||
-      wwSelectedWithTransfers(ids).some(t=>!ids.has(t.id))) {
+      wwSelectedWithTransfers(ids).some(t=>!ids.has(t.id) && !t.beforePair)) {
     wwImportHistory();
     return toast("Состав операций изменился. Проверьте загрузку и связанные переводы");
   }
   S.transactions = S.transactions.filter(t=>!ids.has(t.id));
+  // При отмене одной из двух выписок возвращаем другой стороне её исходную категорию.
+  const groups = new Set(rows.filter(t=>t.transfer).map(t=>t.transfer));
+  for (const t of S.transactions) if (groups.has(t.transfer) && t.beforePair) {
+    Object.assign(t,t.beforePair); delete t.transfer; delete t.beforePair;
+  }
   batch.cancelledAt = Date.now();
   for (const key of ids) _ww331Sel.delete(key);
   const saved = save();
@@ -4117,7 +4129,10 @@ function wwImportSheet(data, source = "Excel") {
       ready.push(tx);
     }
   }
-  for (const tx of ready) S.transactions.push(tx);
+  for (const tx of ready) {
+    if (!tx.transfer && tx.categoryId==="c_credit") WalletReview.prepare(tx,{});
+    S.transactions.push(tx);
+  }
   wwRecordImport(ready,source);
   return { added: ready.length, skipped: rows.length - ready.length, duplicates };
 }
@@ -4169,6 +4184,12 @@ function wwCheckBackup(d) {
     }
   }
   for (const k of [...WW45_DICTS, "meta", "graves"]) if (k in d && !obj(d[k])) fail(k);
+  for (const b of d.bankChecks || []) {
+    if (typeof b.accountId!=="string" || typeof b.date!=="string" || ![b.bank,b.app,b.delta].every(Number.isSafeInteger) || b.bank-b.app!==b.delta) fail("сверки");
+  }
+  for (const r of d.merchantRules || []) {
+    if (typeof r.key!=="string" || typeof r.categoryId!=="string" || !["expense","income"].includes(r.type)) fail("правила категорий");
+  }
   for (const b of d.importBatches || []) {
     if (typeof b.source !== "string" || !Array.isArray(b.accounts) ||
         !Array.isArray(b.entries) || !b.entries.length ||
@@ -5318,7 +5339,7 @@ function accBalanceAsOf(id, asOfDate) {
   const a = acc(id); if (!a) return 0;
   /* v3.59: стартовая сумма кошелька действует только с даты, когда её задали:
      в прошлых месяцах счёт ещё не был заведён, и остаток там нулевой. */
-  let b = (a.balance0From && asOfDate < a.balance0From) ? 0 : (+a.balance0 || 0);
+  let b = ((a.balance0From && asOfDate < a.balance0From) ? 0 : (+a.balance0 || 0)) + WalletReview.adjustment(id,asOfDate);
   for (const t of S.transactions) { if (t.accountId !== id || t.date > asOfDate) continue; b += t.type === "income" ? +t.amount : -(+t.amount); }
   return b;
 }
@@ -7639,7 +7660,7 @@ ww2Notify();
 <script>
 "use strict";
 /* ===================== WiseWallet v2.1: раздел «Пароли» + бейдж версии ===================== */
-const WW_VERSION = "5.05";
+const WW_VERSION = "5.10";
 
 function ww21Migrate() { if (!Array.isArray(S.passwords)) S.passwords = []; }
 ww21Migrate();
@@ -9019,6 +9040,8 @@ function ww23GuessCols() {
   return { date, amt, desc, n };
 }
 function ww23GuessCat(desc, type) {
+  const learned = WalletReview.rule(desc,type);
+  if (learned) return learned.categoryId;
   const d = String(desc || "").toLowerCase();
   const words = d.split(/[^а-яёa-z0-9]+/i).filter((w) => w.length >= 4);
   if (words.length) {
@@ -9132,7 +9155,7 @@ function ww23CsvReview() {
 
 function ww23ReviewRow(it) {
   var cats = S.categories.filter(function (c) { return c.type === it.type; });
-  var opts = '<option value="">— выберите категорию —</option>' +
+  var opts = '<option value="">— выберите категорию —</option><option value="__review__"'+(it.categoryId==="__review__"?" selected":"")+'>На проверку</option>' +
     cats.map(function (c) {
       return '<option value="' + c.id + '"' + (c.id === it.categoryId ? " selected" : "") + ">" + esc(c.name) + "</option>";
     }).join("");
@@ -9204,7 +9227,7 @@ function ww23ReviewModal() {
   var need = r.items.filter(function (x) { return !x.skip && !x.categoryId; }).length;
   var take = r.items.filter(function (x) { return !x.skip; }).length;
   showModal('<div class="mhead"><h3>' + WWI.bank + ' Проверьте операции</h3><button class="x" onclick="closeModal()">✕</button></div>' +
-    '<div class="sub" style="margin-bottom:8px">Ничего не попадёт в приложение, пока вы не нажмёте «Импортировать». Категории подставлены как подсказка — проверьте и поправьте. Снимите галочку, чтобы пропустить строку.</div>' +
+    '<div class="sub" style="margin-bottom:8px">Ничего не попадёт в приложение, пока вы не нажмёте «Импортировать». Выбранные вручную категории запоминаются. Выберите «На проверку», чтобы учесть сумму сейчас, а категорию уточнить позже. Снимите галочку, чтобы пропустить строку.</div>' +
     '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">' +
       '<button class="btn btn-ghost btn-sm" onclick="ww23RevAll(true)">Выбрать без повторов</button>' +
       '<button class="btn btn-ghost btn-sm" onclick="ww23RevAll(false)">Снять все</button>' +
@@ -9297,7 +9320,7 @@ function ww23RevAmt(i, val) {
 }
 function ww23RevType(i) {
   var it = ww23Review.items[i]; if (!it) return;
-  it.type = it.type === "income" ? "expense" : "income";
+  it.type = it.type === "income" ? "expense" : "income"; it.manualCategory=false; it.planGuess=false;
   it.categoryId = "";   // категории у доходов и расходов разные — сбрасываем выбор
   if (it.type !== "expense") it.whose = "";   // «чей расход» имеет смысл только у расхода
   ww23RevRedraw();
@@ -9327,7 +9350,7 @@ function ww23RevWhose(i, val) {
 }
 function ww23RevCat(i, val) {
   var it = ww23Review.items[i]; if (!it) return;
-  it.categoryId = val; it.guessed = false;
+  it.categoryId = val; it.guessed = false; it.manualCategory = true; it.planGuess=false;
   var row = document.querySelector('.ww23-rev-row[data-i="' + i + '"]');
   var sel = row && row.querySelector("select");
   if (sel) sel.classList.toggle("need", !val);
@@ -9394,7 +9417,10 @@ function ww23ReviewCommit(r, take, noCat, noWhose) {
   ww23Review = null;
   const start = S.transactions.length;
   take.forEach(function (x) {
-    S.transactions.push({ id: uid(), date: x.date, type: x.type, amount: x.amount, accountId: r.acc, categoryId: x.categoryId, whose: (x.type === "expense" ? x.whose : ""), note: x.note, tags: ["импорт"], createdAt: Date.now() });
+    const tx={ id: uid(), date: x.date, type: x.type, amount: x.amount, accountId: r.acc, categoryId: x.categoryId, whose: (x.type === "expense" ? x.whose : ""), note: x.note, tags: ["импорт"], createdAt: Date.now() };
+    if (x.categoryId==="__review__") { tx.categoryId=""; tx.needsReview=true; }
+    else WalletReview.prepare(tx,x);
+    S.transactions.push(tx);
   });
   wwRecordImport(S.transactions.slice(start),r.fromShot ? "Скриншот" : r.source || "Выписка");
   save(); closeModal(); render(activePage());
@@ -9410,6 +9436,11 @@ function wwCheckImport(r) {
   const batch = new Set();
   let count = 0;
   for (const x of r.items) {
+    if (!x.manualCategory && !WalletReview.rule(x.note,x.type)) {
+      if(x.planGuess) { x.categoryId=x.priorCategory; x.planGuess=false; }
+      const match = WalletReview.named(x);
+      if (match) { x.priorCategory=x.categoryId; x.categoryId=match.categoryId; x.guessed=true; x.planGuess=true; }
+    }
     const key = wwImportKey(x,r.acc);
     const reason = history.has(key) ? "Уже есть" : batch.has(key) ? "Повтор в файле" : "";
     batch.add(key);
@@ -14459,7 +14490,7 @@ function ww50DataSignature(st) {
   var keys = [
     "accounts", "categories", "transactions", "credits", "recurring", "goals",
     "tasks", "links", "passwords", "notes", "noteFolders", "posted", "skipped",
-    "ww30Cr", "ww30Tx"
+    "ww30Cr", "ww30Tx", "importBatches", "bankChecks", "merchantRules"
   ];
   var data = {};
   keys.forEach(function (k) { data[k] = st[k] == null ? (k === "posted" || k === "skipped" || k === "ww30Cr" || k === "ww30Tx" ? {} : []) : st[k]; });
@@ -17952,8 +17983,8 @@ window.ww50DataSignature = ww50DataSignature;
   setTimeout(boot, 1500);
 })();
 </script>
-<link rel="stylesheet" href="./js/planning.css?ww=5.05">
-<script src="./js/finance.js?ww=5.05"></script>
-<script src="./js/planning.js?ww=5.05"></script>
+<link rel="stylesheet" href="./js/planning.css?ww=5.10">
+<script src="./js/finance.js?ww=5.10"></script>
+<script src="./js/planning.js?ww=5.10"></script>
 </body>
 </html>

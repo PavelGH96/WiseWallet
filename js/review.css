@@ -1,0 +1,13 @@
+.wr{overflow-wrap:anywhere;font-size:14px;line-height:1.45}
+.wr section{padding:14px 0;border-top:1px solid var(--border)}
+.wr .fg{display:grid;gap:4px;margin:10px 0 6px}
+.wr .wr-line,.wr-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.wr .wr-line{justify-content:space-between;margin:6px 0}
+.wr .btn{max-width:100%;height:auto;white-space:normal;min-height:36px}
+.wr summary{cursor:pointer;padding:8px 0;font-weight:600}
+.wr input,.wr select{max-width:100%;width:100%;min-width:0}
+.wr-tools{margin:0 0 12px}
+.wr .sub{margin:5px 0}
+.wr .wr-kind{font-size:12px;font-weight:700;color:var(--blue)}
+
+.wr .btn:disabled{opacity:.42;cursor:default}

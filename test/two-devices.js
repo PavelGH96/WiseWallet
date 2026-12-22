@@ -182,6 +182,13 @@ async function run() {
   eq("отмена на втором устройстве удаляет только выписку",await A.run(()=>!!S.importBatches.at(-1).cancelledAt &&
     !S.transactions.some(t=>t.note==="Заказ") && S.transactions.some(t=>t.id==="a1")),true);
 
+  await A.run(()=>{
+    S.bankChecks=[{id:"check",accountId:"a_card",app:12000,bank:13000,delta:1000,applied:true,date:todayStr(),createdAt:Date.now()}];
+    S.merchantRules=[{id:"rule",key:"магазин",type:"expense",categoryId:"c_byt"}];save();
+  });
+  await A.sync(); await B.sync();
+  eq("сверки и правила переносятся между устройствами",await B.run(()=>WalletReview.adjustment("a_card",todayStr())===10 &&
+    WalletReview.rule("Магазин","expense").categoryId==="c_byt"),true);
   /* главное: когда всё сошлось, синхронизация обязана молчать */
   const before = writes;
   await A.sync(); await B.sync(); await A.sync(); await B.sync();
