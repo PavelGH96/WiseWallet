@@ -33,7 +33,7 @@ async function run() {
       void ww23Enable();
     });
     await submit(pass);await submit(pass);
-    const setup="#ww23-recovery button", forgot='button[onclick="ww23Recover()"]';
+    const setup="#ww23-recovery button:first-of-type", forgot='button[onclick="ww23Recover()"]';
     await page.waitForSelector(setup);
     await page.evaluate(()=>ww23LockNow());
     await page.click(forgot);
@@ -47,7 +47,25 @@ async function run() {
     assert.ok(await page.evaluate(async c=>await navigator.clipboard.readText()===c,code));
     await submit("bad");
     assert.ok(await page.isVisible("#ww23-code"));
+    await page.evaluate(()=>{
+      window.testSave=save;
+      save=()=>{window.testSave();throw Error("post-save UI")};
+    });
     await submit(code);
+    await page.waitForSelector("#ww23-recovery [data-verify]:visible");
+    await page.evaluate(()=>{save=window.testSave});
+    assert.match(await page.innerText("#ww23-recovery"),/код активен/);
+    const persisted=await page.evaluate(()=>JSON.parse(localStorage.getItem(LS_KEY)).pwVault.recovery.ct);
+    await page.click("[data-verify]");await submit(code);
+    await page.getByText("Код проверен и подходит для восстановления.",{exact:true}).first().waitFor();
+    assert.equal(await page.evaluate(()=>S.pwVault.recovery.ct),persisted);
+    await page.click(setup);await submit(pass);
+    const rejected=await page.innerText("#ww23-code");
+    await page.evaluate(()=>{save=()=>false});
+    await submit(rejected);
+    await page.locator("#ww23-recovery").getByText(/Код не сохранён/).waitFor();
+    await page.evaluate(()=>{save=window.testSave});
+    assert.equal(await page.evaluate(()=>S.pwVault.recovery.ct),persisted);
     await page.waitForFunction(()=>!!S.pwVault.recovery);
     assert.ok(!await page.$("#ww23-code"));
     await page.evaluate(async()=>{

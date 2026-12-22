@@ -21,10 +21,10 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Manrope:wght@400;500;600;700;800&family=Playfair+Display:wght@500&display=swap" rel="stylesheet">
 <link rel="icon" href="icon-192.png">
-<script src="./js/icons.js?ww=5.18"></script>
-<link rel="stylesheet" href="./js/review.css?ww=5.18">
-<script src="./js/review.js?ww=5.18"></script>
-<script src="./js/ledger.js?ww=5.18"></script>
+<script src="./js/icons.js?ww=5.19"></script>
+<link rel="stylesheet" href="./js/review.css?ww=5.19">
+<script src="./js/review.js?ww=5.19"></script>
+<script src="./js/ledger.js?ww=5.19"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
 <style>
 /* ===== Шрифты и темы перенесены из CRM WiseBase ===== */
@@ -1367,7 +1367,7 @@ body.observer .task-card,.observer .credit-card{cursor:default}
         <input type="file" id="import-file" accept=".json" style="display:none" onchange="importJson(this)">
         <input type="file" id="import-xlsx-file" accept=".xlsx,.xls" style="display:none" onchange="importXlsx(this)">
         <div class="sub" style="margin-top:10px" id="xlsx-status"></div>
-        <div class="sub" style="margin-top:4px">Данные хранятся локально на устройстве и работают офлайн. WiseWallet v<span id="ww-foot-ver">5.18</span></div>
+        <div class="sub" style="margin-top:4px">Данные хранятся локально на устройстве и работают офлайн. WiseWallet v<span id="ww-foot-ver">5.19</span></div>
       </div>
     </div>
   </section>
@@ -7668,12 +7668,13 @@ ww2Notify();
 .pw-mini{border:none;background:transparent;cursor:pointer;font-size:12.5px;padding:0 3px;opacity:.7;line-height:1}
 .pw-mini:hover{opacity:1}
 .pass-row .rs{display:flex;flex-wrap:wrap;align-items:center;gap:4px;row-gap:2px}
+#ww23-recovery [hidden]{display:none!important}
 #ww-ver-tag{vertical-align:middle;font-size:12px;font-weight:700;background:var(--green-bg);color:var(--green);padding:3px 10px;border-radius:999px;margin-left:10px;display:inline-block}
 </style>
 <script>
 "use strict";
 /* ===================== WiseWallet v2.1: раздел «Пароли» + бейдж версии ===================== */
-const WW_VERSION = "5.18";
+const WW_VERSION = "5.19";
 
 function ww21Migrate() { if (!Array.isArray(S.passwords)) S.passwords = []; }
 ww21Migrate();
@@ -8246,10 +8247,12 @@ async function ww23SetupCode() {
   if (!before || isObserver()) return;
   const pass=await wwPrompt("Подтверди мастер-пароль.",{type:"password",title:"Резервный код",okText:"Далее"});
   if (!pass || !ww23Current(vault,before)) return;
+  let stage="Не удалось подтвердить мастер-пароль хранилища. Проверь раскладку и введи его ещё раз.";
   try {
     // Только временный ключ для wrapKey. Ключ открытой сессии остаётся неизвлекаемым.
     const temp=await ww23Derive(pass,vault.salt,true);
     await ww23Read(temp,vault);
+    stage="Не удалось создать код на этом устройстве. Проверь обновления браузера.";
     const hex=Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,"0")).join("");
     const iv=crypto.getRandomValues(new Uint8Array(12));
     const key=await ww23RecoveryKey(hex,"wrapKey");
@@ -8279,9 +8282,55 @@ async function ww23SetupCode() {
     const confirm=await pending;
     if (!confirm || isObserver()) return;
     if (!ww23Current(vault,before)) return toast("Хранилище изменилось. Создай код заново");
-    S.pwVault={...vault,recovery:{iv:ww23B64(iv),ct:ww23B64(wrapped)}};
-    save();renderPasswords();toast("Резервный код активирован");
-  } catch { toast("Код не создан. Проверь мастер-пароль"); }
+    const recovery={iv:ww23B64(iv),ct:ww23B64(wrapped)};
+    stage="Не удалось проверить резервный код. Создай его заново.";
+    await ww23VerifyCode(confirm,{...vault,recovery});
+    if (isObserver() || !ww23Current(vault,before)) return toast("Хранилище изменилось. Создай код заново");
+    stage="Не удалось подтвердить сохранение. Сохрани код и нажми «Проверить код».";
+    S.pwVault={...vault,recovery};
+    // save может завершиться исключением уже после записи, например при обновлении интерфейса.
+    let saved=false;
+    try { saved=save(); } catch {}
+    try {
+      const stored=JSON.parse(localStorage.getItem(LS_KEY))?.pwVault;
+      saved=stored?.recovery?.ct===recovery.ct && stored.recovery.iv===recovery.iv &&
+        stored.salt===vault.salt && stored.ct===vault.ct;
+    } catch { /* Если чтение запрещено, используем результат записи. */ }
+    if (!saved) {
+      S.pwVault=vault;
+      return ww23CodeStatus("Код не сохранён. Проверь свободное место и повтори создание.");
+    }
+    const panel=document.getElementById("ww23-recovery");
+    if (panel) {
+      panel.querySelector("button").textContent="Заменить код";
+      panel.querySelector("[data-verify]").hidden=false;
+    }
+    ww23CodeStatus("Резервный код активен");
+  } catch { ww23CodeStatus(stage); }
+}
+function ww23CodeStatus(text) {
+  const status=document.querySelector("#ww23-recovery [role=status]");
+  if (status) status.textContent=text;
+  toast(text);
+}
+async function ww23VerifyCode(code,vault) {
+  const key=await ww23RecoveryKey(code,"unwrapKey");
+  const old=await crypto.subtle.unwrapKey("raw",ww23Bytes(vault.recovery.ct),key,
+    {name:"AES-GCM",iv:ww23Bytes(vault.recovery.iv)},"AES-GCM",false,["decrypt"]);
+  return ww23Read(old,vault);
+}
+async function ww23CheckCode(){
+  const vault=S.pwVault, before=WW23.key;
+  if (!before || !vault?.recovery || isObserver()) return;
+  const code=await wwPrompt("Вставь сохранённый код. Проверка не меняет мастер-пароль и записи.",{
+    title:"Проверить резервный код",type:"password",okText:"Проверить"});
+  if (!code || !ww23Current(vault,before)) return;
+  let message;
+  try {
+    await ww23VerifyCode(code,vault);
+    message="Код проверен и подходит для восстановления.";
+  } catch { message="Не удалось подтвердить код. Проверь, что он скопирован полностью."; }
+  if (ww23Current(vault,before)) ww23CodeStatus(message);
 }
 async function ww23Recover() {
   const vault=S.pwVault;
@@ -8290,10 +8339,7 @@ async function ww23Recover() {
   const code=await wwPrompt("Введи резервный код, сохранённый при настройке восстановления.",{title:"Забыли мастер-пароль?",type:"password",okText:"Далее"});
   if (!code || !ww23Current(vault,null)) return;
   try {
-    const key=await ww23RecoveryKey(code,"unwrapKey");
-    const old=await crypto.subtle.unwrapKey("raw",ww23Bytes(vault.recovery.ct),key,
-      {name:"AES-GCM",iv:ww23Bytes(vault.recovery.iv)},"AES-GCM",false,["decrypt"]);
-    const rows=await ww23Read(old,vault);
+    const rows=await ww23VerifyCode(code,vault);
     if (ww23Current(vault,null)) await ww23Replace(vault,null,rows);
   } catch { toast("Не удалось восстановить доступ. Проверь резервный код"); }
 }
@@ -8394,9 +8440,10 @@ renderPasswords = function () {
     try { _renderPasswords23(); } finally { S.passwords = tmp; }
     const active=!!S.pwVault.recovery;
     if (!isObserver()) document.getElementById("pass-list").insertAdjacentHTML("beforebegin",
-      '<div class="card" id="ww23-recovery" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px"><div style="flex:1;min-width:150px">'+
+      '<div class="card" id="ww23-recovery" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px"><div role="status" style="flex:1;min-width:150px">'+
       (active?'Резервный код активен':'Если забудешь мастер-пароль, для доступа понадобится резервный код.')+
-      '</div><button class="btn btn-ghost btn-sm" onclick="ww23SetupCode()">'+(active?'Заменить код':'Создать резервный код')+'</button></div>');
+      '</div><button class="btn btn-ghost btn-sm" onclick="ww23SetupCode()">'+(active?'Заменить код':'Создать резервный код')+'</button>'+
+      '<button data-verify '+(active?'':'hidden')+' class="btn btn-ghost btn-sm" onclick="ww23CheckCode()">Проверить код</button></div>');
   }
   else {
     _renderPasswords23();
@@ -18142,10 +18189,10 @@ window.ww50DataSignature = ww50DataSignature;
   setTimeout(boot, 1500);
 })();
 </script>
-<link rel="stylesheet" href="./js/planning.css?ww=5.18">
-<script src="./js/finance.js?ww=5.18"></script>
-<script src="./js/planning.js?ww=5.18"></script>
-<link rel="stylesheet" href="./js/outlook.css?ww=5.18">
-<script src="./js/outlook.js?ww=5.18"></script>
+<link rel="stylesheet" href="./js/planning.css?ww=5.19">
+<script src="./js/finance.js?ww=5.19"></script>
+<script src="./js/planning.js?ww=5.19"></script>
+<link rel="stylesheet" href="./js/outlook.css?ww=5.19">
+<script src="./js/outlook.js?ww=5.19"></script>
 </body>
 </html>

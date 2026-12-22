@@ -1,6 +1,6 @@
 /* WiseWallet service worker: network-first для HTML (свежая версия сразу) + cache-first для ассетов + web push */
-const CACHE = "wisewallet-v5.18";
-const ASSETS = ["./js/outlook.js?ww=5.18", "./js/outlook.css?ww=5.18", "./js/review.js?ww=5.18", "./js/review.css?ww=5.18", "./js/icons.js?ww=5.18", "./js/ledger.js?ww=5.18", "./js/planning.css?ww=5.18", "./js/finance.js?ww=5.18", "./js/planning.js?ww=5.18", "./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png", "./icon-192-maskable.png", "./icon-512-maskable.png", "./apple-touch-icon.png"];
+const CACHE = "wisewallet-v5.19";
+const ASSETS = ["./js/outlook.js?ww=5.19", "./js/outlook.css?ww=5.19", "./js/review.js?ww=5.19", "./js/review.css?ww=5.19", "./js/icons.js?ww=5.19", "./js/ledger.js?ww=5.19", "./js/planning.css?ww=5.19", "./js/finance.js?ww=5.19", "./js/planning.js?ww=5.19", "./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png", "./icon-192-maskable.png", "./icon-512-maskable.png", "./apple-touch-icon.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS.map(path => new Request(path, {cache:"reload"})))).then(() => self.skipWaiting()));
