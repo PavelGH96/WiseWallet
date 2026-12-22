@@ -1,6 +1,6 @@
 {
   "name": "wisewallet",
-  "version": "5.17.0",
+  "version": "5.18.0",
   "private": true,
   "description": "WiseWallet — учёт личных финансов",
   "scripts": {

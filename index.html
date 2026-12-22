@@ -21,10 +21,10 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Manrope:wght@400;500;600;700;800&family=Playfair+Display:wght@500&display=swap" rel="stylesheet">
 <link rel="icon" href="icon-192.png">
-<script src="./js/icons.js?ww=5.17"></script>
-<link rel="stylesheet" href="./js/review.css?ww=5.17">
-<script src="./js/review.js?ww=5.17"></script>
-<script src="./js/ledger.js?ww=5.17"></script>
+<script src="./js/icons.js?ww=5.18"></script>
+<link rel="stylesheet" href="./js/review.css?ww=5.18">
+<script src="./js/review.js?ww=5.18"></script>
+<script src="./js/ledger.js?ww=5.18"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
 <style>
 /* ===== Шрифты и темы перенесены из CRM WiseBase ===== */
@@ -1317,6 +1317,10 @@ body.observer .task-card,.observer .credit-card{cursor:default}
   <!-- ================= SETTINGS ================= -->
   <section class="page" id="page-settings">
     <div class="page-head"><h1>Настройки</h1></div>
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+      <button class="btn btn-ghost btn-sm" id="ww-check-update">Проверить обновления</button>
+      <span class="sub" role="status" id="ww-update-status"></span>
+    </div>
     <div id="wf-settings" class="wf"></div>
     <div class="grid grid-2">
       <div class="card"><h2>Тема</h2><div class="theme-grid" id="theme-grid"></div><div class="sub" style="margin:14px 0 8px;border-top:1px solid var(--border);padding-top:12px">Акцентный цвет — кнопки и активные элементы</div><div class="theme-grid" id="ww38-accent-grid"></div>
@@ -1363,7 +1367,7 @@ body.observer .task-card,.observer .credit-card{cursor:default}
         <input type="file" id="import-file" accept=".json" style="display:none" onchange="importJson(this)">
         <input type="file" id="import-xlsx-file" accept=".xlsx,.xls" style="display:none" onchange="importXlsx(this)">
         <div class="sub" style="margin-top:10px" id="xlsx-status"></div>
-        <div class="sub" style="margin-top:4px">Данные хранятся локально на устройстве и работают офлайн. WiseWallet v<span id="ww-foot-ver">5.17</span></div>
+        <div class="sub" style="margin-top:4px">Данные хранятся локально на устройстве и работают офлайн. WiseWallet v<span id="ww-foot-ver">5.18</span></div>
       </div>
     </div>
   </section>
@@ -6138,7 +6142,7 @@ window.addEventListener("online", () => { if (typeof syncNow === "function") syn
    anon key. Начальную синхронизацию теперь делает ww332Boot в самом
    конце файла: сначала проверяет сессию, потом синхронизирует. */
 setTimeout(ww36RealtimeInit, 800);
-if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("sw.js").catch(() => {});
+if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).catch(() => {});
 window.addEventListener("resize", () => { if (activePage() === "analytics") renderAnalytics(); });
 /* ===================== v4.46: быстрое добавление и сводка для виджета =====================
 
@@ -7669,7 +7673,7 @@ ww2Notify();
 <script>
 "use strict";
 /* ===================== WiseWallet v2.1: раздел «Пароли» + бейдж версии ===================== */
-const WW_VERSION = "5.17";
+const WW_VERSION = "5.18";
 
 function ww21Migrate() { if (!Array.isArray(S.passwords)) S.passwords = []; }
 ww21Migrate();
@@ -7715,6 +7719,49 @@ render = function (p) { ww21Migrate(); ww341FixText(); _render21(p); };
   const h = document.querySelector("#page-settings .page-head h1");
   if (h && !document.getElementById("ww-ver-tag")) h.insertAdjacentHTML("beforeend", `<span id="ww-ver-tag">v${WW_VERSION}</span>`);
   const fv = document.getElementById("ww-foot-ver"); if (fv) fv.textContent = WW_VERSION;
+})();
+
+/* Обновление по подтверждению, чтобы не потерять незавершённый ввод. */
+(function wwCheckUpdates(){
+  const button=document.getElementById("ww-check-update");
+  const status=document.getElementById("ww-update-status");
+  let last=0, busy=false, available="";
+  const newer=v=>v.localeCompare(WW_VERSION,"en",{numeric:true})>0;
+  async function check(manual=false){
+    if (busy || (!manual && (!navigator.onLine || Date.now()-last<300000))) return;
+    if (manual && !navigator.onLine) {status.textContent="Для проверки подключись к интернету.";return;}
+    last=Date.now();busy=true;button.disabled=true;
+    if (manual) status.textContent="Проверяю версию…";
+    const controller=new AbortController();
+    const timer=setTimeout(()=>controller.abort(),10000);
+    try {
+      const res=await fetch("./sw.js?check="+last,{cache:"no-store",signal:controller.signal});
+      if (!res.ok) throw Error();
+      const version=(await res.text()).match(/const CACHE = "wisewallet-v(\d+(?:\.\d+)+)"/)?.[1];
+      if (!version) throw Error();
+      if (newer(version)) {
+        const first=available!==version;
+        available=version;
+        status.textContent="Доступна версия "+version;
+        button.textContent="Обновить до v"+version;
+        if (first && !manual) toast("Доступна v"+version+" · Открой настройки для обновления");
+      } else if (manual) status.textContent=available?"Доступна версия "+available:"Установлена последняя версия v"+WW_VERSION;
+    } catch { if (manual) status.textContent="Не удалось проверить версию. Попробуй ещё раз."; }
+    finally {clearTimeout(timer);busy=false;button.disabled=false;}
+  }
+  button.onclick=async()=>{
+    if (!available) return check(true);
+    if (!navigator.onLine) return toast("Для обновления нужен интернет");
+    if (document.getElementById("ww-unsaved")) return toast("Сначала сохрани изменения");
+    if (!await wwConfirm("Приложение перезагрузится. Сохрани незавершённые изменения.",{title:"Обновить до v"+available+"?",okText:"Обновить"})) return;
+    const url=new URL(location.href);
+    url.searchParams.set("v",available);
+    location.replace(url.href);
+  };
+  if (location.protocol==="file:") return;
+  document.addEventListener("visibilitychange",()=>{if (!document.hidden) check();});
+  window.addEventListener("online",()=>check());
+  window.addEventListener("pageshow",()=>check());
 })();
 
 /* ---- раздел «Пароли» ---- */
@@ -18095,10 +18142,10 @@ window.ww50DataSignature = ww50DataSignature;
   setTimeout(boot, 1500);
 })();
 </script>
-<link rel="stylesheet" href="./js/planning.css?ww=5.17">
-<script src="./js/finance.js?ww=5.17"></script>
-<script src="./js/planning.js?ww=5.17"></script>
-<link rel="stylesheet" href="./js/outlook.css?ww=5.17">
-<script src="./js/outlook.js?ww=5.17"></script>
+<link rel="stylesheet" href="./js/planning.css?ww=5.18">
+<script src="./js/finance.js?ww=5.18"></script>
+<script src="./js/planning.js?ww=5.18"></script>
+<link rel="stylesheet" href="./js/outlook.css?ww=5.18">
+<script src="./js/outlook.js?ww=5.18"></script>
 </body>
 </html>

@@ -1,14 +1,14 @@
 /* WiseWallet service worker: network-first для HTML (свежая версия сразу) + cache-first для ассетов + web push */
-const CACHE = "wisewallet-v5.17";
-const ASSETS = ["./js/outlook.js?ww=5.17", "./js/outlook.css?ww=5.17", "./js/review.js?ww=5.17", "./js/review.css?ww=5.17", "./js/icons.js?ww=5.17", "./js/ledger.js?ww=5.17", "./js/planning.css?ww=5.17", "./js/finance.js?ww=5.17", "./js/planning.js?ww=5.17", "./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png", "./icon-192-maskable.png", "./icon-512-maskable.png", "./apple-touch-icon.png"];
+const CACHE = "wisewallet-v5.18";
+const ASSETS = ["./js/outlook.js?ww=5.18", "./js/outlook.css?ww=5.18", "./js/review.js?ww=5.18", "./js/review.css?ww=5.18", "./js/icons.js?ww=5.18", "./js/ledger.js?ww=5.18", "./js/planning.css?ww=5.18", "./js/finance.js?ww=5.18", "./js/planning.js?ww=5.18", "./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png", "./icon-192-maskable.png", "./icon-512-maskable.png", "./apple-touch-icon.png"];
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS).catch(() => {})).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS.map(path => new Request(path, {cache:"reload"})))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (e) => {
   e.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())
+    caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith("wisewallet-v") && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())
   );
 });
 
@@ -60,17 +60,14 @@ self.addEventListener("fetch", (e) => {
   let url;
   try { url = new URL(req.url); } catch (err) { return; }
   if (url.protocol !== "http:" && url.protocol !== "https:") return;
+  if (req.cache === "no-store") return;
   if (isSupabase(url) || url.pathname.includes("/rest/v1/") || url.pathname.includes("/auth/v1/")) return;
 
   // App shell (index.html и навигация): сначала сеть, офлайн — из кэша
   if (isHtml(req, url) && url.origin === location.origin) {
     e.respondWith(
-      fetch(req)
-        .then((res) => {
-          if (res && res.ok) { const clone = res.clone(); caches.open(CACHE).then((c) => c.put(req, clone)); }
-          return res;
-        })
-        .catch(() => caches.match(req).then((c) => c || caches.match("./index.html")))
+      fetch(req, {cache:"no-cache"})
+        .catch(() => caches.open(CACHE).then(c => c.match("./index.html")))
     );
     return;
   }
