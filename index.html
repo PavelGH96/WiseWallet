@@ -21,8 +21,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Manrope:wght@400;500;600;700;800&family=Playfair+Display:wght@500&display=swap" rel="stylesheet">
 <link rel="icon" href="icon-192.png">
-<script src="./js/icons.js?ww=5.04"></script>
-<script src="./js/ledger.js?ww=5.04"></script>
+<script src="./js/icons.js?ww=5.05"></script>
+<script src="./js/ledger.js?ww=5.05"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
 <style>
 /* ===== Шрифты и темы перенесены из CRM WiseBase ===== */
@@ -1339,6 +1339,7 @@ body.observer .task-card,.observer .credit-card{cursor:default}
           <button class="btn btn-ghost btn-sm" onclick="exportXlsx()">Экспорт XLSX</button>
           <button class="btn btn-ghost btn-sm" onclick="exportPdf()" title="Отчёт за выбранный на дашборде период"><svg class="wwi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5h8.5L18.5 8v12.5H6z"/><path d="M14 3.6V8h4.4"/><path d="M8.8 12.5h6.4M8.8 15.8h4.4"/></svg> PDF-отчёт</button>
           <button class="btn btn-ghost btn-sm" onclick="document.getElementById('import-xlsx-file').click()">Импорт XLSX</button>
+          <button class="btn btn-ghost btn-sm" id="ww-import-history" onclick="wwImportHistory()">История импортов</button>
           <button class="btn btn-danger btn-sm" onclick="resetAll()">Сбросить всё</button>
         </div>
         <!-- v4.25: кнопки «Экспорт JSON» и «Импорт JSON» убраны из этого блока по
@@ -1349,7 +1350,7 @@ body.observer .task-card,.observer .credit-card{cursor:default}
         <input type="file" id="import-file" accept=".json" style="display:none" onchange="importJson(this)">
         <input type="file" id="import-xlsx-file" accept=".xlsx,.xls" style="display:none" onchange="importXlsx(this)">
         <div class="sub" style="margin-top:10px" id="xlsx-status"></div>
-        <div class="sub" style="margin-top:4px">Данные хранятся локально на устройстве и работают офлайн. WiseWallet v<span id="ww-foot-ver">5.04</span></div>
+        <div class="sub" style="margin-top:4px">Данные хранятся локально на устройстве и работают офлайн. WiseWallet v<span id="ww-foot-ver">5.05</span></div>
       </div>
     </div>
   </section>
@@ -1608,7 +1609,7 @@ function ww44MergeSettings(incoming, local) {
    занят test/merge.js.                                                     */
 
 /* Коллекции-списки: массивы записей с полем id. */
-var WW45_LISTS = ["accounts", "categories", "transactions", "credits", "recurring",
+var WW45_LISTS = ["importBatches", "accounts", "categories", "transactions", "credits", "recurring",
                   "budgets", "goals", "tasks", "links", "notes", "noteFolders", "passwords"];
 /* Коллекции-словари: ключ → значение. Ключи вида "recurringId:ГГГГ-ММ"
    независимы по смыслу (оплата коммуналки в ноябре ничего не знает про
@@ -3972,7 +3973,84 @@ function exportXlsx() {
   });
 }
 // Сначала собираем обе строки каждого перевода. Незавершённые пары не проводим.
-function wwImportSheet(data) {
+// Храним состав загрузки по id. Тег «импорт» может быть и у ручной копии.
+function wwRecordImport(rows, source) {
+  if (!rows.length) return;
+  if (!Array.isArray(S.importBatches)) S.importBatches = [];
+  const dates = rows.map(t=>t.date).sort();
+  const accounts = [...new Set(rows.map(t=>t.accountId))].map(id=>S.accounts.find(a=>a.id===id)?.name || "Счёт");
+  const total = type=>rows.reduce((n,t)=>n+(t.type===type && !t.transfer ? Math.round(t.amount*100) : 0),0)/100;
+  S.importBatches.push({
+    id:uid(), createdAt:Date.now(), source, accounts, from:dates[0], to:dates.at(-1),
+    income:total("income"), expense:total("expense"), transfers:rows.filter(t=>t.transfer && t.type==="expense").length,
+    entries:rows.map(t=>[t.id,ww45Hash(t)])
+  });
+}
+function wwBatchRows(batch,index) {
+  const rows = [], edited = [];
+  for (const [id,original] of batch.entries) {
+    const t = index.get(id);
+    if (!t) continue;
+    rows.push(t);
+    if (ww45Hash(t)!==original) edited.push(t);
+  }
+  return {rows,edited};
+}
+function wwImportHistory() {
+  const batches = (S.importBatches || []).slice().sort((a,b)=>b.createdAt-a.createdAt);
+  const index = new Map(S.transactions.map(t=>[t.id,t]));
+  const day = d=>String(d).split("-").reverse().join(".");
+  const cards = batches.map((b,i)=>{
+    const {rows,edited} = wwBatchRows(b,index);
+    const period = day(b.from)+(b.from===b.to?"":" — "+day(b.to));
+    const status = rows.length ? (rows.length===b.entries.length?"Загружено":"Частично") : b.cancelledAt?"Отменено":"Операций нет";
+    return `<section style="border-top:1px solid var(--border);padding:15px 0;overflow-wrap:anywhere">
+      <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>${esc(b.source)}</b><span class="badge">${status}</span></div>
+      <div class="sub" style="margin:6px 0">${new Date(b.createdAt).toLocaleString("ru-RU")} · ${esc(b.accounts.join(", "))}</div>
+      <div>${esc(period)} · Добавлено ${b.entries.length}</div>
+      <div style="display:flex;gap:12px;flex-wrap:wrap;margin:8px 0">
+        <span class="neg">Расходы ${money(b.expense)}</span><span class="pos">Доходы ${money(b.income)}</span>
+        ${b.transfers?"<span>Переводы · "+b.transfers+"</span>":""}</div>
+      ${edited.length?'<div class="sub">Изменено после импорта · '+edited.length+'</div>':""}
+      ${rows.length?`<details><summary style="cursor:pointer">Операции в истории · ${rows.length}</summary><div style="max-height:200px;overflow:auto">
+        ${rows.map(t=>`<div style="padding:6px 0"><b>${esc(day(t.date))} · ${t.type==="income"?"+":"−"}${money(t.amount)}</b> ${esc(t.note || cat(t.categoryId)?.name || "Операция")}</div>`).join("")}</div></details>`:""}
+      ${rows.length && !isObserver()?`<button type="button" class="btn btn-danger btn-sm" style="margin-top:10px" data-cancel-import="${i}">Отменить импорт</button>`:""}
+    </section>`;
+  }).join("");
+  showModal(`<div class="mhead"><h3>История импортов</h3><button class="x" onclick="closeModal()">✕</button></div>
+    <p class="sub">Здесь показаны загрузки с версии 5.05. Суммы указаны на момент импорта. Переводы показаны отдельно.</p>
+    <div id="ww-import-list">${cards || '<div class="empty">Загрузок пока нет</div>'}</div>`);
+  document.querySelectorAll("#ww-import-list [data-cancel-import]").forEach(btn=>{
+    btn.onclick=()=>wwCancelImport(batches[+btn.dataset.cancelImport].id);
+  });
+}
+async function wwCancelImport(id) {
+  if (isObserver()) return;
+  const batch = S.importBatches?.find(b=>b.id===id);
+  if (!batch) return wwImportHistory();
+  const {rows,edited} = wwBatchRows(batch,new Map(S.transactions.map(t=>[t.id,t])));
+  if (!rows.length) return wwImportHistory();
+  const ids = new Set(rows.map(t=>t.id));
+  const stamp = ww45Stable(rows);
+  const message = batch.source+" · "+batch.accounts.join(", ")+". Будет удалено операций: "+ids.size+"."+
+    (edited.length?" В том числе изменённых после загрузки: "+edited.length+".":"")+" Остальные операции сохранятся.";
+  if (!await wwConfirm(message,{title:"Отменить импорт?",okText:"Отменить импорт",cancelText:"Оставить",danger:true})) return;
+  if (isObserver()) return;
+  const current = wwBatchRows(batch,new Map(S.transactions.map(t=>[t.id,t]))).rows;
+  if (batch!==S.importBatches?.find(b=>b.id===id) || stamp!==ww45Stable(current) ||
+      wwSelectedWithTransfers(ids).some(t=>!ids.has(t.id))) {
+    wwImportHistory();
+    return toast("Состав операций изменился. Проверьте загрузку и связанные переводы");
+  }
+  S.transactions = S.transactions.filter(t=>!ids.has(t.id));
+  batch.cancelledAt = Date.now();
+  for (const key of ids) _ww331Sel.delete(key);
+  const saved = save();
+  closeModal(); render(activePage()); wwImportHistory();
+  if (saved!==false) toast("Импорт отменён. Удалено операций: "+ids.size);
+}
+
+function wwImportSheet(data, source = "Excel") {
   const header = data[0] || [];
   const groupCol = header.indexOf("ID перевода"), accountCol = header.indexOf("ID счёта");
   const rows = data.slice(1).filter(row => row.length && (String(row[0] || "").trim() || row[groupCol]));
@@ -4040,6 +4118,7 @@ function wwImportSheet(data) {
     }
   }
   for (const tx of ready) S.transactions.push(tx);
+  wwRecordImport(ready,source);
   return { added: ready.length, skipped: rows.length - ready.length, duplicates };
 }
 function importXlsx(inp) {
@@ -4052,7 +4131,7 @@ function importXlsx(inp) {
       try { wb = XLSX.read(r.result, { type: "array" }); } catch (e) { wwAlert("Проверьте, что это файл .xlsx или .xls.", { title: "Не удалось прочитать файл" }); inp.value = ""; return; }
       const sheet = wb.Sheets[wb.SheetNames[0]];
       const data = XLSX.utils.sheet_to_json(sheet, { header: 1, raw: false, defval: "" });
-      const { added, skipped, duplicates } = wwImportSheet(data);
+      const { added, skipped, duplicates } = wwImportSheet(data, f.name || "Excel");
       inp.value = "";
       if (!added && duplicates && duplicates===skipped) return toast("Все операции уже есть в истории");
       if (!added) { wwAlert("Проверьте названия счетов, суммы и наличие обеих строк каждого перевода. Ожидаются колонки: Дата, Тип, Категория, Счёт, Сумма, Заметка, Метки. Первая строка должна быть заголовком.", { title: "Не найдено строк для импорта" }); return; }
@@ -4090,6 +4169,13 @@ function wwCheckBackup(d) {
     }
   }
   for (const k of [...WW45_DICTS, "meta", "graves"]) if (k in d && !obj(d[k])) fail(k);
+  for (const b of d.importBatches || []) {
+    if (typeof b.source !== "string" || !Array.isArray(b.accounts) ||
+        !Array.isArray(b.entries) || !b.entries.length ||
+        b.entries.some(pair=>!Array.isArray(pair) || pair.length!==2 || pair.some(v=>typeof v!=="string")) ||
+        new Set(b.entries.map(pair=>pair[0])).size!==b.entries.length ||
+        ![b.createdAt,b.income,b.expense,b.transfers].every(Number.isFinite)) fail("история импортов");
+  }
   if (d.audit && !Array.isArray(d.audit)) fail("журнал");
   if (d.credits.some(c => typeof c.name !== "string" || (c.start && typeof c.start !== "string") ||
       (c.end && typeof c.end !== "string") || !Number.isFinite(+(c.balance ?? 0)))) fail("кредиты");
@@ -7553,7 +7639,7 @@ ww2Notify();
 <script>
 "use strict";
 /* ===================== WiseWallet v2.1: раздел «Пароли» + бейдж версии ===================== */
-const WW_VERSION = "5.04";
+const WW_VERSION = "5.05";
 
 function ww21Migrate() { if (!Array.isArray(S.passwords)) S.passwords = []; }
 ww21Migrate();
@@ -8833,7 +8919,7 @@ function ww23PdfPick(file) {
         // Отдаём в общий разбор: заголовок добавляем сами, колонки уже в нужном порядке.
         // src:"pdf" — признак того, что сопоставлять нечего: разбор сам разложил
         // строки, и окно спрячет селекторы колонок (v4.14).
-        ww23Csv = { rows: [["Дата", "Описание", "Сумма"]].concat(rows), hasHeader: true, src: "pdf" };
+        ww23Csv = { rows: [["Дата", "Описание", "Сумма"]].concat(rows), hasHeader: true, src: "pdf", source:file.name || "PDF" };
         ww23CsvModal();
       }).catch(function (e) {
         wwAlert("Файл не читается: " + (e && e.message ? e.message : "неизвестная ошибка"), { title: "Не удалось открыть PDF" });
@@ -8862,7 +8948,7 @@ function ww23CsvPick(inp) {
           const rows = data.filter(function (r) { return r && r.some(function (v) { return String(v).trim() !== ""; }); })
                            .map(function (r) { return r.map(function (v) { return String(v == null ? "" : v).trim(); }); });
           if (!rows.length) { toast("В файле нет данных"); return; }
-          ww23FromRows(rows);
+          ww23FromRows(rows,f.name);
         } catch (e) { wwAlert("Проверьте, что это файл .xlsx или .xls.", { title: "Не удалось прочитать файл" }); }
       };
       rd.readAsArrayBuffer(f);
@@ -8873,16 +8959,16 @@ function ww23CsvPick(inp) {
   const rd = new FileReader();
   rd.onload = () => {
     const txt = String(rd.result);
-    if (txt.includes("\uFFFD")) { const rd2 = new FileReader(); rd2.onload = () => { try { ww23CsvParse(String(rd2.result)); } catch (e) { toast("Не удалось разобрать файл: " + e.message); } }; rd2.readAsText(f, "windows-1251"); }
-    else { try { ww23CsvParse(txt); } catch (e) { toast("Не удалось разобрать файл: " + e.message); } }
+    if (txt.includes("\uFFFD")) { const rd2 = new FileReader(); rd2.onload = () => { try { ww23CsvParse(String(rd2.result),f.name); } catch (e) { toast("Не удалось разобрать файл: " + e.message); } }; rd2.readAsText(f, "windows-1251"); }
+    else { try { ww23CsvParse(txt,f.name); } catch (e) { toast("Не удалось разобрать файл: " + e.message); } }
   };
   rd.readAsText(f, "utf-8");
 }
 /* Общая точка входа: получив таблицу строк (из CSV или Excel), дальше
    работаем одинаково — определяем заголовок и открываем сопоставление колонок. */
-function ww23FromRows(rows) {
+function ww23FromRows(rows,source = "Выписка") {
   const hasHeader = rows.length > 1 && rows[0].every((cell) => ww23ParseDate(cell) === null) && rows[0].some((cell) => /[а-яёa-z]{3}/i.test(cell));
-  ww23Csv = { rows, hasHeader };
+  ww23Csv = { rows, hasHeader, source };
   ww23CsvModal();
 }
 function ww23CsvRows(text, delim) {
@@ -8910,12 +8996,12 @@ function ww23ParseAmt(v) {
   if (!v || !/^[-+]?\d+(\.\d+)?$/.test(v)) return null;
   const f = parseFloat(v); return isNaN(f) ? null : f;
 }
-function ww23CsvParse(text) {
+function ww23CsvParse(text,source) {
   const first = text.split(/\r?\n/).slice(0, 5).join("\n");
   const delim = [";", "\t", ","].map((d) => [d, (first.split(d).length - 1)]).sort((a, b) => b[1] - a[1])[0][0];
   const rows = ww23CsvRows(text, delim);
   if (!rows.length) { toast("В файле нет данных"); return; }
-  ww23FromRows(rows);
+  ww23FromRows(rows,source);
 }
 function ww23GuessCols() {
   const { rows, hasHeader } = ww23Csv;
@@ -9028,7 +9114,7 @@ function ww23CsvReview() {
   if (!res.out.length) { toast("Нечего импортировать"); return; }
   var acc = document.getElementById("csv-acc").value;
   ww23Review = {
-    acc: acc,
+    acc: acc, source:ww23Csv.source,
     skipped: res.skipped,
     items: res.out.map(function (x, i) {
       return {
@@ -9306,9 +9392,11 @@ function ww23ReviewCommit(r, take, noCat, noWhose) {
     return toast("Появились новые совпадения. Проверьте выбор ещё раз");
   }
   ww23Review = null;
+  const start = S.transactions.length;
   take.forEach(function (x) {
     S.transactions.push({ id: uid(), date: x.date, type: x.type, amount: x.amount, accountId: r.acc, categoryId: x.categoryId, whose: (x.type === "expense" ? x.whose : ""), note: x.note, tags: ["импорт"], createdAt: Date.now() });
   });
+  wwRecordImport(S.transactions.slice(start),r.fromShot ? "Скриншот" : r.source || "Выписка");
   save(); closeModal(); render(activePage());
   toast("Импортировано: " + take.length + (noCat ? " · без категории: " + noCat : "") + (noWhose ? " · без «чей»: " + noWhose : ""));
 }
@@ -17864,8 +17952,8 @@ window.ww50DataSignature = ww50DataSignature;
   setTimeout(boot, 1500);
 })();
 </script>
-<link rel="stylesheet" href="./js/planning.css?ww=5.04">
-<script src="./js/finance.js?ww=5.04"></script>
-<script src="./js/planning.js?ww=5.04"></script>
+<link rel="stylesheet" href="./js/planning.css?ww=5.05">
+<script src="./js/finance.js?ww=5.05"></script>
+<script src="./js/planning.js?ww=5.05"></script>
 </body>
 </html>

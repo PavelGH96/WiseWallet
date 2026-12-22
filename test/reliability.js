@@ -84,7 +84,7 @@ async function run() {
       ww23ReviewCommit(review,take,0,0); ww23ReviewCommit(review,take,0,0);
       check("ручное подтверждение и защита от двойного нажатия",S.transactions.length===count+1);
       const statement=[["Дата","Описание","Сумма"],[todayStr(),"Аванс","100"],[todayStr(),"Новый доход","300"]];
-      ww23FromRows(statement);
+      ww23FromRows(statement,"<май>.csv");
       check("предпросмотр отмечает существующий доход",el("ww23-csv-prev").textContent.includes("повторов (сняты галочки): 1"));
       el("csv-acc").value=S.accounts[1].id; el("csv-acc").onchange();
       check("предпросмотр учитывает выбранный счёт",!el("ww23-csv-prev").textContent.includes("повторов"));
@@ -93,6 +93,27 @@ async function run() {
       ww23RevCat(1,"c_salary"); ww23ReviewImport();
       ww23FromRows(statement); ww23CsvReview();
       check("повторный импорт всей выписки отключён",flags()==="11" && el("ww23-rev-go").disabled);
+      closeModal(); ww23Review=null;
+      const batches=S.importBatches, last=batches.at(-1);
+      check("история содержит только непустые импорты",batches.length===4 && last.entries.length===1 && last.income===300 && batches[2].source==="Скриншот");
+      check("история сохранена на устройстве",JSON.parse(localStorage.getItem(LS_KEY)).importBatches.length===4);
+      el("ww-import-history").click();
+      check("название выписки показано как текст",el("ww-import-list").textContent.includes("<май>.csv"));
+      const before=S.transactions.length;
+      const refuse=wwCancelImport(last.id); el("ww-dlg-cancel").click(); await refuse;
+      check("отказ оставляет все операции",S.transactions.length===before);
+      const race=wwCancelImport(last.id); S.transactions.at(-1).amount=310;
+      el("ww-dlg-ok").click(); await race;
+      check("изменение во время подтверждения требует проверки",S.transactions.length===before);
+      const remove=wwCancelImport(last.id);
+      check("показано предупреждение об изменённых строках",el("ww-dlg").textContent.includes("изменённых"));
+      el("ww-dlg-ok").click(); await remove;
+      check("удалена только выбранная загрузка",S.transactions.length===before-1 && S.transactions.includes(synced) && last.cancelledAt && el("ww-import-list").textContent.includes("Отменено"));
+      const removePair=wwCancelImport(batches[0].id); el("ww-dlg-ok").click(); await removePair;
+      check("отмена Excel убирает обе стороны перевода",S.transactions.length===before-3 && !S.transactions.some(t=>t.transfer));
+      closeModal();
+      ww23FromRows(statement); ww23CsvReview();
+      check("после отмены можно повторно загрузить выписку",flags()==="10");
       closeModal(); ww23Review=null;
       check("неизвестный счёт не заменяется первым", !wwImportSheet([[],[todayStr(),"доход","","Нет такого",200]]).added);
       S.transactions = [];
@@ -171,6 +192,10 @@ async function run() {
     await Promise.all([page.waitForEvent("load"), page.click("#ww-dlg-ok")]);
     assert.deepEqual(await page.evaluate(() => [S.transactions.length, JSON.parse(ww2Snapshots().at(-1).data).transactions.length]), [0, 2]);
     checks.push("копия старого формата восстановлена, исходные данные сохранены");
+    await page.setInputFiles("#import-file",{name:"history.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(exported))});
+    await Promise.all([page.waitForEvent("load"),page.click("#ww-dlg-ok")]);
+    assert.equal(await page.evaluate(()=>S.importBatches.filter(b=>b.cancelledAt).length),2);
+    checks.push("восстановление истории импортов из JSON");
     // Сохраняем свёрнутую панель и открываем приложение на узком экране.
     await page.evaluate(() => { S.settings.railCollapsed = true; wwPersist(); });
     await page.reload();

@@ -167,6 +167,21 @@ async function run() {
   await A.sync(); await B.sync();
   eq("отмена удаления восстанавливает обе строки", await B.run(pair), "450,450");
 
+  await A.run(()=>{
+    wwImportSheet([[],[todayStr(),"доход","Подработка",S.accounts[0].name,333,"Заказ"]],"тест.xlsx");
+    save();
+  });
+  await A.sync(); await B.sync();
+  eq("история импортов синхронизируется",await B.run(()=>S.importBatches.at(-1).source),"тест.xlsx");
+  await B.run(async()=>{
+    const pending=wwCancelImport(S.importBatches.at(-1).id);
+    document.getElementById("ww-dlg-ok").click();
+    await pending;
+  });
+  await B.sync(); await A.sync();
+  eq("отмена на втором устройстве удаляет только выписку",await A.run(()=>!!S.importBatches.at(-1).cancelledAt &&
+    !S.transactions.some(t=>t.note==="Заказ") && S.transactions.some(t=>t.id==="a1")),true);
+
   /* главное: когда всё сошлось, синхронизация обязана молчать */
   const before = writes;
   await A.sync(); await B.sync(); await A.sync(); await B.sync();
