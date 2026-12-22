@@ -68,10 +68,27 @@ async function run() {
     assert.equal(await page.evaluate(()=>S.pwVault.recovery.ct),persisted);
     await page.waitForFunction(()=>!!S.pwVault.recovery);
     assert.ok(!await page.$("#ww23-code"));
+    const editHints=()=>page.getByRole("button",{name:"Мои подсказки"}).click();
+    await editHints();
+    await page.fill("#ww23-hint-pass","Памятная прогулка <b>парк</b>");
+    await page.fill("#ww23-hint-code",code);
+    await page.click("#ww23-hint-save");
+    assert.match(await page.innerText("#ww23-edit-hints [role=alert]"),/Убери/);
+    await page.fill("#ww23-hint-code","Синяя папка");
+    await page.click("#ww23-hint-save");
+    await editHints();
+    assert.equal(await page.inputValue("#ww23-hint-code"),"Синяя папка");
+    await page.fill("#ww23-hint-code","Зелёная папка");
+    await page.click("#ww23-hint-save");
+    assert.ok(await page.evaluate(()=>!JSON.stringify(S).includes("папка")));
     await page.evaluate(async()=>{
       WW23.cache.push({id:"second",title:"newer",password:"new-secret"});
       await ww23Persist();ww23LockNow();
     });
+    assert.ok(!await page.locator("#ww23-hints").evaluate(el=>el.open));
+    await page.click("#ww23-hints summary");
+    assert.match(await page.innerText("#ww23-hints"),/Памятная прогулка <b>парк<\/b>/);
+    assert.match(await page.innerText("#ww23-hints"),/Зелёная папка/);
     const data=()=>page.evaluate(()=>JSON.stringify(S.pwVault));
     const original=await data();
     assert.ok(!original.includes("secret")&&!original.includes(code.replaceAll("-","").toLowerCase()));
@@ -90,6 +107,7 @@ async function run() {
       ww23LockNow();
       return [!!S.pwVault.recovery,await ww23OpenVault("Test-Vault-123"),await ww23OpenVault("Second-Password"),WW23.cache[1].password,WW23.key.extractable];
     }),[false,false,true,"new-secret",false]);
+    assert.equal(await page.locator("#ww23-hints").count(),0);
     await page.evaluate(()=>renderPasswords());
     await page.click(setup);await submit(next);
     const replacement=await page.innerText("#ww23-code");
