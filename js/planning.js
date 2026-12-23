@@ -19,8 +19,8 @@
   function forecast(length=90, percent=100) {
     const today = todayStr(), month = today.slice(0,7), end = F.plus(today,length-1);
     const events = [], active = new Set(S.accounts.filter(a=>accVisibleFor(a,month)).map(a=>a.id));
-    const add = (date, name, amount, kind) => {
-      if (date <= end && amount) events.push({date:date < today ? today : date, name, amount, kind});
+    const add = (date, name, amount, kind, source) => {
+      if (date <= end && amount) events.push({date:date < today ? today : date, name, amount, kind, source});
     };
     let spent = 0, received = 0;
     for (const t of S.transactions) {
@@ -38,13 +38,9 @@
         if (loan && loan.end && loan.end.slice(0,7)<ym) continue;
         add(r.date, r.name, -Math.max(0,r.full-r.posted), r.date<today?"просрочено":"платёж");
       }
-      for (const r of S.recurring) {
-        if (r.type !== "income" || S.skipped?.[r.id+":"+ym]) continue;
-        const date = ym+"-"+String(Math.min(+r.day||1,ww316DimOf(ym))).padStart(2,"0");
-        const amount = Math.round(F.cents(wwRecurIncomeAmount(r,ym))*percent/100)/100;
-        // Просроченное поступление не считаем деньгами в наличии.
-        if (date > today && amount > 0) add(date,wwPlanExtra(r,ym) ? r.name+" + "+(cat(r.planExtra)?.name||"") : r.name,Math.max(0,amount-wwRecurEffectivePosted(r,ym,index)),"ожидается");
-      }
+    }
+    for (const r of WalletAdvisor.calendar(month,end.slice(0,7),percent)) {
+      if(r.date>today && r.remaining>0) add(r.date,r.name,r.remaining/100,"ожидается",r.id);
     }
     const income = events.filter(e=>e.amount>0).sort((a,b)=>a.date.localeCompare(b.date))[0];
     const until = income?.date || ymShift(month,1)+"-01";
@@ -117,7 +113,7 @@
     if (host.hidden) return;
     const d = forecast(), p = F.outlook(d);
     const horizon = d.income ? "До поступления "+dateText(d.until)+" · "+p.days+" дн." : "До конца месяца · доход не указан";
-    let html = "";
+    let html = window.WalletAdvisor ? WalletAdvisor.summary(d,p) : "";
     if (o.limit !== false) html += `<div class="wf-title"><div><small>Осталось на сегодня</small><b>${rub(p.left)}</b></div>${button("Настроить","configure")}</div>
       ${line("На ближайшие 7 дней",rub(p.week))}
       <details><summary>${horizon}</summary>${line("Доступно на "+p.days+" дн.",rub(p.pool))}${line("Резерв",money(d.reserve))}${line("Лимит на день",rub(p.limit))}${line("Уже потрачено",rub(p.used))}
@@ -143,9 +139,9 @@
       html += target ? `<details><summary>Подушка · ${(o.savings/o.essential).toFixed(1).replace(".",",")} из ${o.months} мес.</summary><progress max="${target}" value="${o.savings}"></progress>${line("Накоплено",money(o.savings))}${line("До цели",money(Math.max(0,target-o.savings)))}</details>` : button("Настроить подушку","configure");
     }
     if (!html && o.buy===false) {host.hidden=true;return;}
-    host.innerHTML = html + '<div class="wf-actions">'+button("Выписки","statements")+button("Прогноз","outlook")+button("Календарь","calendar")+button("Семья","family")+(o.buy!==false?button("Проверить покупку","buy"):"")+'</div>';
+    host.innerHTML = html + '<div class="wf-actions">'+button("Сценарии","simulate")+button("Выписки","statements")+button("Прогноз","outlook")+button("Календарь","calendar")+button("Семья","family")+(o.buy!==false?button("Проверить покупку","buy"):"")+'</div>';
   }
-  const screens = {dashboard, calendar:()=>{id("wf-cal").innerHTML='<div class="wf-actions">'+button("Прогноз до года","outlook")+button("Движение денег на 90 дней","calendar")+"</div>";},
+  const screens = {dashboard, calendar:()=>{id("wf-cal").innerHTML='<div class="wf-actions">'+button("Календарь доходов","paydates")+button("Прогноз до года","outlook")+button("Движение денег на 90 дней","calendar")+"</div>";},
     settings:()=>{id("wf-settings").innerHTML=button("Лимит, резерв и блоки дашборда","configure");}};
   function analytics() {
     const range = ww26RangeFor(ww26Period()), today=todayStr();

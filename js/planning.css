@@ -142,3 +142,13 @@
   .rp .wo-stats>.wo-stat:first-child{grid-column:1/-1}
   .rp .wo-stats>.wo-stat:first-child b{font-size:21px;color:var(--accent)}
 }
+.wa-summary{padding:10px 12px;border-radius:14px;background:var(--bg);margin-bottom:14px}
+.wa-summary .wf-title{font-size:14px;margin-bottom:4px;flex-wrap:wrap}
+.wa select{display:block;width:100%;padding:10px 8px;min-height:42px;border:1px solid var(--border);border-radius:10px;background:var(--card);color:var(--text);font:inherit;margin-top:5px}
+.wa label{display:block;margin:10px 0}
+.wa .wo-fields label{margin:0}
+.wa #wa-result{margin:14px 0}
+.wa .wo-between input[type=date]{max-width:100%}
+.wa .wo-cost{padding:12px 0}
+.wa .wf-actions{margin-bottom:12px}
+@media(max-width:420px){.wa .wo-fields{grid-template-columns:1fr}}
