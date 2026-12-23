@@ -43,3 +43,23 @@ test("Неделя учитывает списание до зарплаты и 
   assert.equal(F.outlook({...data,reserve:1000}).week,0);
   assert.equal(F.outlook({...data,until:"2028-03-09",events:[]}).week,58000);
 });
+test("Помесячный долг сходится с платежами и процентами по каждой стратегии",()=>{
+  const loans=[{name:"A",rate:18,payment:900,balance:12000,status:"active",graceFrom:"2027-01-01",graceTo:"2027-02-28",gracePayment:200},
+    {name:"B",rate:0,payment:300,balance:1500,status:"active"}];
+  for(const mode of ["regular","rate","small"]){
+    const r=F.payoff(loans,500,"2026-12",mode);
+    assert.equal(r.schedule.length,r.months);
+    assert.equal(r.schedule[0].ym,"2027-01");
+    assert.equal(r.schedule[0].paid,mode==="regular"?50000:100000);
+    let balance=1350000,interest=0;
+    for(const row of r.schedule){
+      balance+=row.charge-row.paid;
+      interest+=row.charge;
+      assert.equal(balance,row.left);
+      assert.equal(interest,row.interest);
+    }
+    assert.equal(balance,0);
+    assert.equal(interest,r.interest);
+    assert.equal(r.closed.reduce((a,b)=>a+b.payment,0),120000);
+  }
+});

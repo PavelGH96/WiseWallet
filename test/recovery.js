@@ -29,13 +29,18 @@ async function run() {
     };
     await page.evaluate(()=>{
       nav("vault");ww40Tab("passwords");
-      S.passwords=[{id:"sample",title:"Sample",password:"sample-secret"}];
+      S.passwords=[{id:"sample",title:"Sample",note:"private note",password:"sample-secret"}];
       void ww23Enable();
     });
     await submit(pass);await submit(pass);
     const setup="#ww23-recovery button:first-of-type", forgot='button[onclick="ww23Recover()"]';
     await page.waitForSelector(setup);
-    await page.evaluate(()=>ww23LockNow());
+    assert.ok(!await page.getByText("private note",{exact:true}).isVisible());
+    await page.click("#pass-list summary");
+    assert.ok(await page.getByText("private note",{exact:true}).isVisible());
+    await page.evaluate(()=>{openPassModal("sample");ww2Lock()});
+    assert.equal(await page.locator("#pw-pass").count(),0);
+    assert.ok(!(await page.textContent("#pass-list")).includes("private note"));
     await page.click(forgot);
     assert.match(await page.innerText("#ww-dlg"),/Код ещё не создан/);
     await page.click("#ww-dlg-ok");

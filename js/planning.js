@@ -177,7 +177,7 @@
   }
   screens.analytics=()=>{analytics();family();};
   screens.credits = () => {
-    id("wf-credit").innerHTML=button("Сравнить досрочное погашение","loans");
+    id("wf-credit").innerHTML='<div class="wf-actions">'+button("Долги и дата погашения","debts")+button("Сравнить досрочное погашение","loans")+"</div>";
   };
   actions.loans = () => {
     const ym = todayStr().slice(0,7);
@@ -216,6 +216,7 @@
     id("wf-family").innerHTML=`<div class="wf-title"><h2>Семейный бюджет</h2>${button("Лимиты","limits")}</div>
       <div class="wf-month">${button("Назад","prevFamily")}<strong>${MONTHS[+familyMonth.slice(5)-1]} ${familyMonth.slice(0,4)}</strong>${button("Вперёд","nextFamily")}</div>`+
       bar("Все расходы",data.expense,data.limit)+data.rows.map(r=>bar(r.name,r.amount,r.limit)).join("")+
+      '<div class="wf-actions">'+button("По членам семьи","members")+'</div>'+
       '<p class="sub">Все расходы за календарный месяц по сегодняшний день, без переводов. «Семья» — совместные траты. Личные лимиты не прибавляются к общему.</p>';
   }
   const moveFamily=delta=>ww26SetPeriod({type:"month",anchor:ymShift(periodAnchorYm(),delta)});

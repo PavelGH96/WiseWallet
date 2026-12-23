@@ -21,10 +21,10 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Manrope:wght@400;500;600;700;800&family=Playfair+Display:wght@500&display=swap" rel="stylesheet">
 <link rel="icon" href="icon-192.png">
-<script src="./js/icons.js?ww=5.26"></script>
-<link rel="stylesheet" href="./js/review.css?ww=5.26">
-<script src="./js/review.js?ww=5.26"></script>
-<script src="./js/ledger.js?ww=5.26"></script>
+<script src="./js/icons.js?ww=5.32"></script>
+<link rel="stylesheet" href="./js/review.css?ww=5.32">
+<script src="./js/review.js?ww=5.32"></script>
+<script src="./js/ledger.js?ww=5.32"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
 <style>
 /* ===== Шрифты и темы перенесены из CRM WiseBase ===== */
@@ -1276,6 +1276,9 @@ body.observer .task-card,.observer .credit-card{cursor:default}
   <section class="page" id="page-analytics">
     <div class="page-head"><h1>Аналитика</h1></div>
     <div class="wo-launch">
+      <button class="btn btn-primary btn-sm" data-plan="monthly">Отчёт за месяц</button>
+      <button class="btn btn-ghost btn-sm" data-plan="economy">Экономия</button>
+      <button class="btn btn-ghost btn-sm" data-plan="debts">Долги</button>
       <button class="btn btn-ghost btn-sm" onclick="WalletOutlook.open(0)">Прогноз</button>
       <button class="btn btn-ghost btn-sm" onclick="WalletOutlook.open(1)">План и факт</button>
       <button class="btn btn-ghost btn-sm" onclick="WalletOutlook.open(2)">Доход для целей</button>
@@ -1319,6 +1322,7 @@ body.observer .task-card,.observer .credit-card{cursor:default}
   <section class="page" id="page-settings">
     <div class="page-head"><h1>Настройки</h1></div>
     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+      <button class="btn btn-ghost btn-sm" data-plan="safety">Безопасность и копии</button>
       <button class="btn btn-ghost btn-sm" id="ww-check-update">Проверить обновления</button>
       <span class="sub" role="status" id="ww-update-status"></span>
     </div>
@@ -1369,7 +1373,7 @@ body.observer .task-card,.observer .credit-card{cursor:default}
         <input type="file" id="import-file" accept=".json" style="display:none" onchange="importJson(this)">
         <input type="file" id="import-xlsx-file" accept=".xlsx,.xls" style="display:none" onchange="importXlsx(this)">
         <div class="sub" style="margin-top:10px" id="xlsx-status"></div>
-        <div class="sub" style="margin-top:4px">Данные хранятся локально на устройстве и работают офлайн. WiseWallet v<span id="ww-foot-ver">5.26</span></div>
+        <div class="sub" style="margin-top:4px">Данные хранятся локально на устройстве и работают офлайн. WiseWallet v<span id="ww-foot-ver">5.32</span></div>
       </div>
     </div>
   </section>
@@ -7678,7 +7682,7 @@ ww2Notify();
 <script>
 "use strict";
 /* ===================== WiseWallet v2.1: раздел «Пароли» + бейдж версии ===================== */
-const WW_VERSION = "5.26";
+const WW_VERSION = "5.32";
 
 function ww21Migrate() { if (!Array.isArray(S.passwords)) S.passwords = []; }
 ww21Migrate();
@@ -7786,7 +7790,7 @@ function renderPasswords() {
     <div class="rmain">
       <div class="rt">${p.url ? `<a href="${esc(fixUrl(p.url))}" target="_blank" rel="noopener">${esc(p.title)}</a>` : esc(p.title)}</div>
       <div class="rs">${p.category ? `<span class="tag">${esc(p.category)}</span>` : ""}<span>${esc(p.login || "—")}</span><button class="pw-mini" onclick="ww21Copy('${p.id}','login')" title="Скопировать логин">${WW28_ICONS.clipboard}</button><span>·</span><span class="pass-val" id="pw-${p.id}" data-shown="0">••••••••</span><button class="pw-mini" onclick="ww21Toggle('${p.id}', this)" title="Показать/скрыть">${WW28_ICONS.eye}</button><button class="pw-mini" onclick="ww21Copy('${p.id}','password')" title="Скопировать пароль">${WW28_ICONS.clipboard}</button></div>
-      ${p.note ? `<div class="rs">${esc(p.note)}</div>` : ""}
+      ${p.note ? `<details class="rs" style="display:block"><summary style="cursor:pointer">Показать заметку</summary><div style="overflow-wrap:anywhere">${esc(p.note)}</div></details>` : ""}
     </div>
     <button class="btn btn-ghost btn-sm" onclick="openPassModal('${p.id}')" title="Редактировать">${WWI.pencil}</button>
     <button class="btn btn-ghost btn-sm" onclick="delPass('${p.id}')" title="Удалить">${WWI.trash}</button></div>`).join("");
@@ -8499,7 +8503,19 @@ async function ww23Unlock() {
   }
   else { const m = document.getElementById("ww23-unlock-msg"); if (m) m.textContent = "Неверный мастер-пароль"; if (inp) { inp.value = ""; inp.focus(); } }
 }
-function ww23LockNow() { WW23.key = null; WW23.cache = null; renderPasswords(); }
+function ww23ClearSession() {
+  WW23.key=null; WW23.cache=null; WW23.salt=null;
+  if (document.querySelector("#modal #pw-pass, #modal #ww23-edit-hints")) {
+    closeModal();
+    document.getElementById("modal").replaceChildren();
+  }
+  if (ww23Enabled()) {
+    document.getElementById("pass-list")?.replaceChildren();
+    document.getElementById("pass-cats")?.replaceChildren();
+    document.getElementById("ww23-recovery")?.remove();
+  }
+}
+function ww23LockNow() { ww23ClearSession(); renderPasswords(); }
 async function ww23ChangeMp() {
   if (!WW23.key || isObserver()) return;
   await ww23Replace(S.pwVault,WW23.key,WW23.cache);
@@ -8552,7 +8568,7 @@ renderPasswords = function () {
     }
     if (!isObserver()) el.querySelector(".empty").insertAdjacentHTML("beforeend",'<button class="btn btn-ghost btn-sm" onclick="ww23Recover()">Забыли мастер-пароль?</button>');
     if (!isObserver()) ww23ShowHints(el.querySelector(".empty"));
-    wwFocus("ww23-mp");
+    if (document.getElementById("ww-lock")?.style.display!=="flex") wwFocus("ww23-mp");
     return;
   }
   if (ww23Enabled()) {
@@ -8643,7 +8659,8 @@ delPass = function (id) {
   });
 };
 const _ww2Lock23 = ww2Lock;
-ww2Lock = function () { if (document.getElementById("ww23-code-box") || document.querySelector("#ww-dlg-ov.open #ww-dlg-in[type=password]")) _dlgClose(null); WW23.key = null; WW23.cache = null; _ww2Lock23(); };
+ww2Lock = function () { if (document.getElementById("ww23-code-box") || document.querySelector("#ww-dlg-ov.open #ww-dlg-in[type=password]")) _dlgClose(null); ww23ClearSession(); _ww2Lock23();
+  if (ww23Enabled() && document.getElementById("pass-list")) renderPasswords(); };
 
 /* ---------- 2. Операции: поиск за всё время + счётчик ---------- */
 let ww23OpsAll = false;
@@ -18303,11 +18320,12 @@ window.ww50DataSignature = ww50DataSignature;
   setTimeout(boot, 1500);
 })();
 </script>
-<link rel="stylesheet" href="./js/planning.css?ww=5.26">
-<script src="./js/finance.js?ww=5.26"></script>
-<script src="./js/statements.js?ww=5.26"></script>
-<script src="./js/planning.js?ww=5.26"></script>
-<link rel="stylesheet" href="./js/outlook.css?ww=5.26">
-<script src="./js/outlook.js?ww=5.26"></script>
+<link rel="stylesheet" href="./js/planning.css?ww=5.32">
+<script src="./js/finance.js?ww=5.32"></script>
+<script src="./js/statements.js?ww=5.32"></script>
+<script src="./js/planning.js?ww=5.32"></script>
+<link rel="stylesheet" href="./js/outlook.css?ww=5.32">
+<script src="./js/outlook.js?ww=5.32"></script>
+<script src="./js/reports.js?ww=5.32"></script>
 </body>
 </html>

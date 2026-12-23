@@ -34,7 +34,7 @@
     const categories = new Map(), prev = from && plus(from,-(day(to)-day(from)+1));
     let income = 0, expense = 0, prior = 0;
     for (const t of transactions) {
-      if (t.transfer || t.date > to || (prev && t.date < prev)) continue;
+      if (t.transfer || t.tags?.includes("корректировка") || t.date > to || (prev && t.date < prev)) continue;
       const before = from && t.date < from;
       if (t.type === "income") {
         if (!before) income += cents(t.amount);
@@ -58,12 +58,13 @@
       .map(c=>({...c, left:cents(c.balance), regular:cents(c.payment), rate:Math.max(0,+c.rate||0)}));
     const budget = sum(loans,c=>c.regular)+cents(extra);
     let interest=0, first=null;
-    const closed=[];
+    const closed=[], schedule=[];
     for (let month=1; month<=600; month++) {
       const dt = new Date(startMonth+"-01T00:00:00Z");
       dt.setUTCMonth(dt.getUTCMonth()+month);
       const ym=dt.toISOString().slice(0,7);
-      let spare=budget;
+      let spare=budget,paid=0;
+      const previousInterest=interest;
       const eligible=[];
       for (const c of loans) {
         if (!c.left) continue;
@@ -75,9 +76,9 @@
         const due=grace ? cents(c.gracePayment) : c.regular;
         spare+=due-c.regular;
         const pay=Math.min(c.left,due);
-        spare-=pay;
+        spare-=pay; paid+=pay;
         c.left-=pay;
-        if (!c.left) closed.push({name:c.name,ym});
+        if (!c.left) closed.push({name:c.name,ym,payment:c.regular});
         else if (!grace) eligible.push(c);
       }
       if (mode!=="regular") {
@@ -87,11 +88,14 @@
           const pay=Math.min(spare,c.left);
           if (!first) first={name:c.name, amount:pay, ym};
           c.left-=pay;
-          spare-=pay;
-          if (!c.left) closed.push({name:c.name,ym});
+          spare-=pay; paid+=pay;
+          if (!c.left) closed.push({name:c.name,ym,payment:c.regular});
         }
       }
-      if (!loans.some(c=>c.left)) return {months:month,interest,closed,first};
+      const left=sum(loans,c=>c.left);
+      if(![left,paid,interest].every(Number.isSafeInteger)) return {never:true,first};
+      schedule.push({ym,left,paid,charge:interest-previousInterest,interest});
+      if (!left) return {months:month,interest,closed,first,schedule};
     }
     return {never:true,first};
   }
@@ -100,7 +104,7 @@
     const other = {name:"Без отметки",amount:0,limit:0};
     let expense=0;
     for (const t of transactions) {
-      if (t.type!=="expense" || t.transfer || !t.date.startsWith(month+"-") || t.date>today) continue;
+      if (t.type!=="expense" || t.transfer || t.tags?.includes("корректировка") || !t.date.startsWith(month+"-") || t.date>today) continue;
       const amount=cents(t.amount);
       (totals.get(t.whose)||other).amount+=amount;
       expense+=amount;
