@@ -17,8 +17,8 @@ const WalletStatements=(()=>{
     if(next<=to) missing.push([next,to]);
     return missing;
   }
-  function history(id){
-    const index=new Map(S.transactions.map(t=>[t.id,t]));
+  function history(id,existing){
+    const index=existing||new Map(S.transactions.map(t=>[t.id,t]));
     const confirmed=[], pending=[];
     for(const b of S.importBatches||[]){
       if(b.cancelledAt) continue;

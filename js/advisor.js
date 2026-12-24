@@ -19,9 +19,9 @@ const WalletAdvisor=(()=>{
   const dateKey=(r,ym)=>"expectedDate_"+r.id+"_"+ym;
   const incomes=()=>S.recurring.filter(r=>r.type==="income");
   const actual=t=>!t.transfer && !t.tags?.includes("корректировка") && t.date<=todayStr();
-  function calendar(from,to,percent=100){
+  function calendar(from,to,percent=100,ledger){
     const first=ymShift(from,-2), list=[];
-    const index=ledgerIndex(S.transactions,first,to);
+    const index=ledger||ledgerIndex(S.transactions,first,to);
     const used=new Map();
     for(let ym=first;ym<=to;ym=ymShift(ym,1)){
       for(const r of incomes()){

@@ -173,18 +173,22 @@ const WalletReview = (() => {
     for(const rec of Object.values(S.ww30Cr||{})) for(const p of rec.payments||[]) ids.add(p.txId);
     return ids;
   }
-  function issues() {
-    const result=[], seen=new Map(), buckets=new Map(), protectedIds=linked();
-    const index=ledgerIndex(S.transactions,"0001-01","9999-12");
+  function issues(onlyPairs=false) {
+    const result=[], outgoing=[], seen=new Map(), buckets=new Map(), protectedIds=linked();
+    const index=!onlyPairs && ledgerIndex(S.transactions,"0001-01","9999-12");
     const imported=new Set((S.importBatches||[]).flatMap(b=>b.entries.map(x=>x[0])));
+    const accountIds=new Set(S.accounts.map(a=>a.id)),incomeAmounts=new Set(),dates=new Map();
     const isImport=t=>imported.has(t.id)||t.tags?.includes("импорт");
     for(const t of S.transactions) {
       if(t.transfer || t.splitId || t.creditId || (t.categoryId==="c_credit" && S.credits.some(c=>c.name===t.note)) || protectedIds.has(t.id) || t.tags?.includes("корректировка")) continue;
+      if(!t.reviewed && t.type==="income"){
+        const group=t.date+"|"+cents(t.amount);
+        if(!buckets.has(group)) buckets.set(group,[]);
+        buckets.get(group).push(t);incomeAmounts.add(cents(t.amount));
+      }else if(!t.reviewed && t.type==="expense") outgoing.push(t);
+      if(onlyPairs) continue;
       const key=wwImportKey(t), other=seen.get(key);
       if(!other) seen.set(key,t);
-      const group=t.date+"|"+cents(t.amount);
-      if(!buckets.has(group)) buckets.set(group,[]);
-      buckets.get(group).push(t);
       if(other && !t.reviewed && (isImport(t)||isImport(other))) result.push({kind:"Возможный дубль",t,other});
       if(t.reviewed) continue;
       if(!isImport(t) && t.categoryId) continue;
@@ -193,17 +197,23 @@ const WalletReview = (() => {
       else if(t.needsReview || !cat(t.categoryId)) result.push({kind:"Категория",t});
     }
     const pairs=[];
-    for(const group of buckets.values()) {
-      const incoming=group.filter(t=>t.type==="income" && !t.reviewed);
-      for(const t of group.filter(t=>t.type==="expense" && !t.reviewed)){
-        for(const other of incoming){
-          if(t.notPairs?.includes(other.id) || t.accountId===other.accountId || !(isImport(t)||isImport(other))) continue;
-          if(!(/перевод|сбп|пополн|transfer|между счет/i.test(t.note+" "+other.note) ||
-             t.categoryId==="c_tr_out" || other.categoryId==="c_tr_in" || (t.needsReview && other.needsReview))) continue;
+    const sign=t=>/перевод|сбп|пополн|transfer|между сч[её]т|себе|своими карт/i.test(t.note)||["c_tr_out","c_tr_in"].includes(t.categoryId);
+    for(const t of outgoing){
+      const amount=cents(t.amount);
+      if(!amount||!incomeAmounts.has(amount)||!accountIds.has(t.accountId)) continue;
+      if(!dates.has(t.date)){
+        if(!Number.isFinite(WalletFinance.day(t.date))) continue;
+        dates.set(t.date,[t.date,WalletFinance.plus(t.date,1),WalletFinance.plus(t.date,-1)]);
+      }
+      for(const when of dates.get(t.date)){
+        for(const other of buckets.get(when+"|"+amount)||[]){
+          if(t.notPairs?.includes(other.id)||t.accountId===other.accountId||!accountIds.has(other.accountId)) continue;
+          if(!sign(t)&&!sign(other)&&!(when===t.date&&t.needsReview&&other.needsReview&&(isImport(t)||isImport(other)))) continue;
           pairs.push({kind:"Возможный перевод",t,other,pair:true});
         }
       }
     }
+    if(onlyPairs) return pairs;
     const paired=new Set(pairs.flatMap(x=>[x.t,x.other]));
     return pairs.concat(result.filter(x=>!paired.has(x.t)||x.other));
   }

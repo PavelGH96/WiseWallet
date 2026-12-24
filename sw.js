@@ -1,6 +1,6 @@
 /* WiseWallet service worker: network-first для HTML (свежая версия сразу) + cache-first для ассетов + web push */
-const CACHE = "wisewallet-v5.39";
-const ASSETS = ["./js/advisor.js?ww=5.39","./js/reports.js?ww=5.39","./js/statements.js?ww=5.39","./js/pdf/pdf.min.js","./js/pdf/pdf.worker.min.js","./js/outlook.js?ww=5.39", "./js/outlook.css?ww=5.39", "./js/review.js?ww=5.39", "./js/review.css?ww=5.39", "./js/icons.js?ww=5.39", "./js/ledger.js?ww=5.39", "./js/planning.css?ww=5.39", "./js/finance.js?ww=5.39", "./js/planning.js?ww=5.39", "./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png", "./icon-192-maskable.png", "./icon-512-maskable.png", "./apple-touch-icon.png"];
+const CACHE = "wisewallet-v5.50";
+const ASSETS = ["./js/quick.js?ww=5.50","./js/quick.css?ww=5.50","./js/advisor.js?ww=5.50","./js/reports.js?ww=5.50","./js/statements.js?ww=5.50","./js/pdf/pdf.min.js","./js/pdf/pdf.worker.min.js","./js/outlook.js?ww=5.50", "./js/outlook.css?ww=5.50", "./js/review.js?ww=5.50", "./js/review.css?ww=5.50", "./js/icons.js?ww=5.50", "./js/ledger.js?ww=5.50", "./js/planning.css?ww=5.50", "./js/finance.js?ww=5.50", "./js/planning.js?ww=5.50", "./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png", "./icon-192-maskable.png", "./icon-512-maskable.png", "./apple-touch-icon.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS.map(path => new Request(path, {cache:"reload"})))).then(() => self.skipWaiting()));
@@ -82,8 +82,9 @@ self.addEventListener("fetch", (e) => {
      504, а фоновое обновление держится через waitUntil: без него браузер
      вправе убить незавершённый запрос сразу после выдачи ответа. */
   e.respondWith(
-    caches.match(req).then((cached) => {
+    caches.open(CACHE).then(c=>c.match(req)).then((cached) => {
       if (cached) {
+        if(url.origin===location.origin && (url.searchParams.get("ww")===CACHE.split("-v")[1] || url.pathname.includes("/js/scan/"))) return cached;
         e.waitUntil(
           fetch(req)
             .then((res) => { if (res && res.ok && cacheable(url)) return caches.open(CACHE).then((c) => c.put(req, res.clone())); })
