@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <script>try{if(localStorage.getItem("ww-mask")==="1")document.documentElement.classList.add("ww-mask")}catch{}</script>
-<link rel="stylesheet" href="./js/quick.css?ww=5.50">
+<link rel="stylesheet" href="./js/quick.css?ww=5.51">
 <!-- v3.37: masштабирование пальцами снова разрешено. Горизонтальный "резиновый"
      сдвиг убирают overflow-x:clip и touch-action ниже, запрет зума для этого не нужен
      и мешает людям со слабым зрением. -->
@@ -23,10 +23,10 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Manrope:wght@400;500;600;700;800&family=Playfair+Display:wght@500&display=swap" rel="stylesheet">
 <link rel="icon" href="icon-192.png">
-<script src="./js/icons.js?ww=5.50"></script>
-<link rel="stylesheet" href="./js/review.css?ww=5.50">
-<script src="./js/review.js?ww=5.50"></script>
-<script src="./js/ledger.js?ww=5.50"></script>
+<script src="./js/icons.js?ww=5.51"></script>
+<link rel="stylesheet" href="./js/review.css?ww=5.51">
+<script src="./js/review.js?ww=5.51"></script>
+<script src="./js/ledger.js?ww=5.51"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
 <style>
 /* ===== Шрифты и темы перенесены из CRM WiseBase ===== */
@@ -1171,7 +1171,7 @@ body.observer .task-card,.observer .credit-card{cursor:default}
       <button class="btn btn-ghost btn-sm" data-quick="receipt">Чек / QR</button>
       <button class="btn btn-ghost btn-sm" data-quick="voice">Голос</button>
       <button class="btn btn-ghost btn-sm" data-quick="frequent">Шаблоны</button>
-      <button class="btn btn-ghost btn-sm" data-quick="layout">Вид</button>
+      <button class="btn btn-ghost btn-sm" data-quick="layout">Редактировать</button>
       <button class="btn btn-ghost btn-sm" data-quick="mask">Скрыть суммы</button>
     </div>
     <div id="dash-reminders" style="display:none"></div>
@@ -1196,6 +1196,7 @@ body.observer .task-card,.observer .credit-card{cursor:default}
         </div>
       </div>
     </div>
+    <div id="dash-due"></div>
     <div class="grid grid-4" id="dash-stats"></div>
     <div class="section card" style="border-color:var(--accent)">
       <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;margin-bottom:12px">
@@ -1386,7 +1387,7 @@ body.observer .task-card,.observer .credit-card{cursor:default}
         <input type="file" id="import-file" accept=".json" style="display:none" onchange="importJson(this)">
         <input type="file" id="import-xlsx-file" accept=".xlsx,.xls" style="display:none" onchange="importXlsx(this)">
         <div class="sub" style="margin-top:10px" id="xlsx-status"></div>
-        <div class="sub" style="margin-top:4px">Данные хранятся локально на устройстве и работают офлайн. WiseWallet v<span id="ww-foot-ver">5.50</span></div>
+        <div class="sub" style="margin-top:4px">Данные хранятся локально на устройстве и работают офлайн. WiseWallet v<span id="ww-foot-ver">5.51</span></div>
       </div>
     </div>
   </section>
@@ -7697,7 +7698,7 @@ ww2Notify();
 <script>
 "use strict";
 /* ===================== WiseWallet v2.1: раздел «Пароли» + бейдж версии ===================== */
-const WW_VERSION = "5.50";
+const WW_VERSION = "5.51";
 
 function ww21Migrate() { if (!Array.isArray(S.passwords)) S.passwords = []; }
 ww21Migrate();
@@ -18344,14 +18345,14 @@ window.ww50DataSignature = ww50DataSignature;
   setTimeout(boot, 1500);
 })();
 </script>
-<link rel="stylesheet" href="./js/planning.css?ww=5.50">
-<script src="./js/finance.js?ww=5.50"></script>
-<script src="./js/statements.js?ww=5.50"></script>
-<script src="./js/planning.js?ww=5.50"></script>
-<link rel="stylesheet" href="./js/outlook.css?ww=5.50">
-<script src="./js/outlook.js?ww=5.50"></script>
-<script src="./js/reports.js?ww=5.50"></script>
-<script src="./js/advisor.js?ww=5.50"></script>
-<script src="./js/quick.js?ww=5.50"></script>
+<link rel="stylesheet" href="./js/planning.css?ww=5.51">
+<script src="./js/finance.js?ww=5.51"></script>
+<script src="./js/statements.js?ww=5.51"></script>
+<script src="./js/planning.js?ww=5.51"></script>
+<link rel="stylesheet" href="./js/outlook.css?ww=5.51">
+<script src="./js/outlook.js?ww=5.51"></script>
+<script src="./js/reports.js?ww=5.51"></script>
+<script src="./js/advisor.js?ww=5.51"></script>
+<script src="./js/quick.js?ww=5.51"></script>
 </body>
 </html>

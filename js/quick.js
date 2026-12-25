@@ -18,54 +18,163 @@ window.WalletQuick=(()=>{
   privacy();
   const blocks=[
     ["Обзор",".wf-overview"],["Быстрый ввод",".coins-card"],["Сводка","#dash-stats"],
-    ["Планирование","#plan-stats"],["Динамика","#ww43-card"],["Платежи и категории","#dash-upcoming"],["Последние операции","#dash-recent"]
+    ["Планирование","#plan-stats"],["Динамика","#ww43-card"],["Платежи и категории","#dash-upcoming"],["Последние операции","#dash-recent"],["К оплате","#dash-due"]
   ].map(([label,selector],i)=>{
     let el=document.querySelector("#page-dashboard "+selector);
-    if(i===3) el=el.parentElement;
-    if(i===5) el=el.parentElement.parentElement;
+    while(el.parentElement!==$("page-dashboard"))el=el.parentElement;
     el.dataset.block=i;
     return {el,label};
   });
-  const defaults=()=>blocks.map((_,i)=>({i,size:"wide"}));
-  let order=defaults(),simple=false;
-  try{
-    const v=JSON.parse(localStorage.getItem("ww-view"));
-    if(v?.order.length===blocks.length&&new Set(v.order.map(x=>x.i)).size===blocks.length&&v.order.every(x=>Number.isInteger(x.i)&&blocks[x.i]&&["wide","half","off"].includes(x.size))){
-      order=v.order;simple=!!v.simple;
-    }
-  }catch{}
+  const initial=[0,1,7,2,3,4,5,6];
+  const defaults=()=>initial.map(i=>({i,size:"wide"}));
+  const dash=$("page-dashboard"),mobile=matchMedia("(max-width:850px)");
+  const widths=["quarter","half","three","wide"];
+  const viewKey=()=>mobile.matches?"ww-view-phone":"ww-view-desktop";
+  let order,simple,finishEdit;
+  function restore(){
+    order=defaults();simple=false;
+    try{
+      const v=JSON.parse(localStorage.getItem(viewKey())||localStorage.getItem("ww-view"));
+      if(v?.order.length===7)v.order.splice(v.order.findIndex(x=>x.i===1)+1,0,{i:7,size:"wide"});
+      if(v?.order.length===blocks.length&&new Set(v.order.map(x=>x.i)).size===blocks.length&&v.order.every(x=>Number.isInteger(x.i)&&blocks[x.i]&&[...widths,"off"].includes(x.size))){
+        order=v.order;simple=!!v.simple;
+      }
+    }catch{}
+    apply();
+  }
   function apply(){
     root.classList.toggle("wq-lite",simple);
-    $("page-dashboard").classList.toggle("wq-custom",order.some((x,i)=>x.size!=="wide"||x.i!==i));
+    dash.classList.toggle("wq-custom",order.some((x,i)=>x.size!=="wide"||x.i!==initial[i]));
     order.forEach(({i,size},pos)=>{
       const el=blocks[i].el;el.style.order=pos+1;el.dataset.size=size;
     });
-    document.querySelector('[data-quick="layout"]').textContent=simple?"Простой вид":"Вид";
+    dash.querySelector('[data-quick="layout"]').textContent="Редактировать";
   }
-  apply();
+  restore();
+  mobile.addEventListener("change",()=>{finishEdit?.();restore()});
   actions.layout=()=>{
-    let draft=order.map(x=>({...x})),lite=simple;
-    modal("Вид дашборда",'<div id="wq-config"></div>');
-    function draw(){
-      const host=$("wq-config");
-      host.innerHTML='<label class="wq-row"><input type="checkbox" id="wq-simple" '+(lite?"checked":"")+'>Простой режим</label><p class="sub">В простом режиме остаются баланс, ввод, напоминания и последние операции. Аналитика сокращена. На телефоне половинные блоки компактнее.</p>'+
-        draft.map(({i,size},p)=>'<div class="wq-row"><span>'+blocks[i].label+'</span><select aria-label="Размер '+blocks[i].label+'" data-size-index="'+p+'">'+
-        [["wide","Целиком"],["half","Половина"],["off","Скрыть"]].map(([k,t])=>'<option value="'+k+'" '+(size===k?"selected":"")+'>'+t+'</option>').join("")+'</select>'+
-        [-1,1].map(d=>'<button class="btn btn-ghost btn-sm" aria-label="'+(d<0?"Выше":"Ниже")+'" data-from="'+p+'" data-step="'+d+'" '+(!draft[p+d]?"disabled":"")+'>'+(d<0?"↑":"↓")+'</button>').join("")+'</div>').join("")+
-        '<div class="wq-tools"><button class="btn btn-primary" id="wq-apply">Применить</button><button class="btn btn-ghost" id="wq-reset">Сбросить</button></div>';
-      $("wq-simple").onchange=e=>lite=e.target.checked;
-      host.querySelectorAll("select").forEach(s=>s.onchange=()=>draft[s.dataset.sizeIndex].size=s.value);
-      host.querySelectorAll("[data-step]").forEach(b=>b.onclick=()=>{
-        const a=+b.dataset.from,z=a+Number(b.dataset.step);
-        [draft[a],draft[z]]=[draft[z],draft[a]];draw();
-      });
-      $("wq-reset").onclick=()=>{draft=defaults();lite=false;draw()};
-      $("wq-apply").onclick=()=>{
-        order=draft;simple=lite;store("ww-view",JSON.stringify({order,simple}));apply();closeModal();
-        render(activePage());window.dispatchEvent(new Event("resize"));
+    if(finishEdit)return;
+    const before=JSON.stringify({order,simple}),key=viewKey();
+    const host=document.createElement("section");
+    host.id="wq-config";
+    host.innerHTML=`<div class="wq-toolbar">
+      <strong>Дашборд</strong><button class="btn btn-ghost btn-sm" id="wq-cancel">Отмена</button>
+      <button class="btn btn-primary btn-sm" id="wq-apply">Готово</button></div>
+      <p class="sub">Перетащи блок за заголовок. Потяни за правый нижний угол, чтобы изменить размер. Изменения сохраняются автоматически.</p>
+      <div class="wq-tools"><label><input type="checkbox" id="wq-simple"> Простой режим</label>
+      <button class="btn btn-ghost btn-sm" id="wq-reset">Сбросить</button></div>
+      <div id="wq-board"></div>`;
+    dash.classList.add("wq-edit");
+    dash.prepend(host);
+    const board=$("wq-board"),lite=$("wq-simple");
+    const boxes=blocks.map(({el,label},i)=>{
+      const marker=document.createComment("dashboard-"+i);
+      el.before(marker);
+      const box=document.createElement("article");
+      box.className="wq-box";box.dataset.item=i;
+      box.innerHTML=`<button class="wq-grab" aria-label="Переместить · ${label}" title="Перетащи или используй стрелки клавиатуры"><svg width="16" height="22" viewBox="0 0 16 22" fill="currentColor">${[4,11,18].map(y=>'<circle cx="4" cy="'+y+'" r="1.8"/><circle cx="11" cy="'+y+'" r="1.8"/>').join("")}</svg>${label}</button>
+        <div class="wq-preview" inert></div>
+        <div class="wq-options"><select aria-label="Размер · ${label}" data-size-index="${i}"></select>
+        <button class="btn btn-ghost btn-sm wq-hide"></button></div>
+        <span class="wq-resize" title="Потяни для изменения размера"></span>`;
+      board.append(box);box.querySelector(".wq-preview").append(el);
+      const select=box.querySelector("select"),hide=box.querySelector(".wq-hide");
+      const item=()=>order.find(x=>x.i===i);
+      const sizes=mobile.matches?["half","wide"]:widths;
+      select.innerHTML=sizes.map(s=>'<option value="'+s+'">'+(mobile.matches?(s==="wide"?"Полный":"Компактный"):(widths.indexOf(s)+1)*25+"%")+'</option>').join("");
+      select.onchange=()=>{item().size=select.value;update()};
+      hide.onclick=()=>{item().size=item().size==="off"?"wide":"off";update()};
+      box.querySelector(".wq-grab").onkeydown=e=>{
+        const d=({ArrowUp:-1,ArrowLeft:-1,ArrowDown:1,ArrowRight:1})[e.key];
+        if(!d)return;
+        e.preventDefault();e.stopPropagation();
+        const pos=order.indexOf(item());
+        if(order[pos+d]){move(pos,pos+d);box.scrollIntoView({block:"nearest"})}
       };
+      return {box,marker,select,hide};
+    });
+    function update(save=true){
+      lite.checked=simple;
+      order.forEach(({i,size},pos)=>{
+        const {box,select,hide}=boxes[i],off=size==="off";
+        box.style.order=pos;box.dataset.width=size;
+        box.hidden=simple&&![0,1,6,7].includes(i);
+        select.disabled=off;select.value=off?"wide":size;
+        hide.textContent=off?"Вернуть":"Скрыть";
+      });
+      if(save)store(key,JSON.stringify({order,simple}));
     }
-    draw();
+    function move(a,b){order.splice(b,0,order.splice(a,1)[0]);update()}
+    lite.onchange=()=>{simple=lite.checked;update()};
+    $("wq-reset").onclick=()=>{simple=false;order=defaults();update()};
+    update(false);
+    let drag;
+    function target(){
+      const over=document.elementFromPoint(drag.x,drag.y)?.closest(".wq-box");
+      board.querySelector(".wq-over")?.classList.remove("wq-over");
+      drag.over=over!==drag.box?over:null;
+      if(drag.over)drag.over.classList.add("wq-over");
+    }
+    function scroll(){
+      if(!drag||drag.resize)return;
+      const speed=drag.y<90?-12:drag.y>innerHeight-90?12:0;
+      if(speed){window.scrollBy(0,speed);target()}
+      drag.raf=requestAnimationFrame(scroll);
+    }
+    board.onpointerdown=e=>{
+      const handle=e.target.closest(".wq-grab,.wq-resize");
+      if(!handle||e.button!==0||drag)return;
+      const box=handle.closest(".wq-box"),i=+box.dataset.item;
+      const item=order.find(x=>x.i===i);
+      drag={box,id:e.pointerId,item,resize:handle.classList.contains("wq-resize"),start:e.clientY,
+        x:e.clientX,y:e.clientY,old:item.size,left:box.getBoundingClientRect().left};
+      board.setPointerCapture(e.pointerId);
+      box.classList.add("wq-moving");
+      if(!drag.resize){
+        const ghost=document.createElement("div");ghost.className="wq-ghost";ghost.textContent=blocks[i].label;
+        document.body.append(ghost);drag.ghost=ghost;position(e);scroll();
+      }
+    };
+    function position(e){
+      if(!drag||drag.id!==e.pointerId)return;
+      drag.x=e.clientX;drag.y=e.clientY;
+      if(drag.resize){
+        const dy=e.clientY-drag.start;
+        const span=Math.round(4*(e.clientX-drag.left)/board.clientWidth);
+        drag.item.size=mobile.matches?(Math.abs(dy)<8?drag.old:dy>0?"wide":"half"):widths[Math.max(1,Math.min(span,4))-1];
+        update(false);
+      }else{
+        drag.ghost.style.transform="translate("+e.clientX+"px,"+e.clientY+"px) translate(-50%,-115%)";
+        target();
+      }
+    }
+    board.onpointermove=position;
+    function release(commit){
+      if(!drag)return;
+      const d=drag;drag=null;
+      cancelAnimationFrame(d.raf);d.ghost?.remove();
+      d.box.classList.remove("wq-moving");d.over?.classList.remove("wq-over");
+      if(d.resize){if(!commit)d.item.size=d.old;update(commit)}
+      else if(commit&&d.over)move(order.indexOf(d.item),order.findIndex(x=>x.i===+d.over.dataset.item));
+    }
+    board.onpointerup=e=>{if(e.pointerId===drag?.id)release(true)};
+    board.onpointercancel=board.onlostpointercapture=e=>{if(e.pointerId===drag?.id)release(false)};
+    const watcher=new MutationObserver(()=>{if(!dash.classList.contains("active"))finishEdit?.()});
+    watcher.observe(dash,{attributes:true,attributeFilter:["class"]});
+    const escape=e=>{if(e.key==="Escape"&&!$("overlay").classList.contains("open"))finishEdit?.(true)};
+    document.addEventListener("keydown",escape);
+    finishEdit=(cancel=false)=>{
+      release(false);watcher.disconnect();document.removeEventListener("keydown",escape);
+      if(cancel){({order,simple}=JSON.parse(before));store(key,before)}
+      boxes.forEach(({marker},i)=>marker.replaceWith(blocks[i].el));
+      host.remove();dash.classList.remove("wq-edit");finishEdit=null;apply();
+      if(activePage()==="dashboard"){
+        render("dashboard");window.dispatchEvent(new Event("resize"));window.scrollTo(0,0);
+      }
+    };
+    $("wq-apply").onclick=()=>finishEdit();
+    $("wq-cancel").onclick=()=>finishEdit(true);
+    window.scrollTo(0,0);
   };
   const accounts=()=>S.accounts.filter(a=>!a.archived);
   function interval(a){
@@ -202,24 +311,112 @@ window.WalletQuick=(()=>{
     try{return (await worker.recognize(canvas)).data.text}finally{await worker.terminate()}
   }
   actions.receipt=()=>{
-    modal("Чек или QR-код",'<p class="sub">Сфотографируй чек целиком или выбери снимок QR-кода. Фото обрабатывается на устройстве. Ищем итог и дату. Если даты нет, подставим сегодня.</p>'+
-      '<label class="fg">Фото чека<input type="file" id="wq-file" accept="image/*"></label><p id="wq-state" role="status"></p>'+
-      '<label class="fg">Текст чека или данные QR<textarea id="wq-text" rows="4" placeholder="ИТОГО 450,00"></textarea></label>'+
-      '<button class="btn btn-primary" id="wq-next">Проверить операцию</button>');
+    modal("Чек или QR-код",`
+      <div id="wq-camera" hidden>
+        <video muted playsinline autoplay aria-label="Камера для чека"></video>
+        <div class="wq-tools"><button class="btn btn-primary" id="wq-photo" disabled>Снять чек</button>
+        <button class="btn btn-ghost" id="wq-stop">Выключить</button></div>
+      </div>
+      <button id="wq-start" class="btn btn-primary">Включить камеру</button>
+      <p role="status" id="wq-state">Наведи камеру на QR-код кассового чека. Для бумажного чека без кода нажми «Снять чек».</p>
+      <div id="wq-alternate">
+        <label class="fg">Выбрать снимок<input type="file" id="wq-file" accept="image/*"></label>
+        <p class="sub">Снимок обрабатывается на устройстве. Ищем итог и дату. Если даты нет, подставим сегодня.</p>
+        <label class="fg">Текст чека или данные QR<textarea id="wq-text" rows="3" placeholder="ИТОГО 450,00"></textarea></label>
+        <button class="btn btn-primary" id="wq-next">Проверить операцию</button>
+      </div>`);
     const file=$("wq-file"),input=$("wq-text"),state=$("wq-state"),next=$("wq-next");
-    file.onchange=async()=>{
-      if(!file.files[0])return;
-      input.value="";next.disabled=file.disabled=true;state.textContent="Ищу QR-код…";
+    const start=$("wq-start"),photo=$("wq-photo"),panel=$("wq-camera"),video=panel.querySelector("video"),alternate=$("wq-alternate");
+    const current=()=>panel.isConnected&&$("overlay").classList.contains("open");
+    let stream,session=0,timer;
+    function stop(){
+      session++;clearTimeout(timer);
+      stream?.getTracks().forEach(t=>t.stop());stream=null;
+      video.srcObject=null;panel.hidden=true;start.hidden=alternate.hidden=false;photo.disabled=true;
+    }
+    function pause(){
+      if(panel.hidden)return;
+      stop();state.textContent="Камера выключена.";
+    }
+    const observer=new MutationObserver(()=>{
+      if(current())return;
+      stop();observer.disconnect();
+      window.removeEventListener("pagehide",pause);
+      document.removeEventListener("visibilitychange",visibility);
+    });
+    function visibility(){if(document.hidden)pause()}
+    observer.observe($("overlay"),{childList:true,subtree:true,attributes:true,attributeFilter:["class"]});
+    window.addEventListener("pagehide",pause);
+    document.addEventListener("visibilitychange",visibility);
+    $("wq-stop").onclick=pause;
+    async function read(image){
+      input.value="";next.disabled=file.disabled=start.disabled=true;state.textContent="Ищу QR-код…";
+      let timeout;
       try{
-        let timer;
-        try{
-          input.value=await Promise.race([scan(file.files[0],state),new Promise((_,fail)=>{timer=setTimeout(fail,90000)})]);
-        }finally{clearTimeout(timer)}
+        input.value=await Promise.race([scan(image,state),new Promise((_,fail)=>{timeout=setTimeout(fail,90000)})]);
         state.textContent=receipt(input.value)?"Данные найдены. Проверь их перед сохранением.":"Не вижу итога. Уточни текст или выбери другой снимок.";
       }catch{state.textContent="Проверь формат снимка и подключение для первой загрузки. Можно вставить текст вручную."}
-      finally{next.disabled=file.disabled=false}
-    };
+      finally{clearTimeout(timeout);next.disabled=file.disabled=start.disabled=false}
+    }
+    file.onchange=()=>{if(file.files[0])read(file.files[0])};
     next.onclick=()=>draft(receipt(input.value));
+    const canvas=document.createElement("canvas"),ctx=canvas.getContext("2d",{willReadFrequently:true});
+    function frame(limit){
+      const k=Math.min(1,limit/Math.max(video.videoWidth,video.videoHeight));
+      canvas.width=Math.round(video.videoWidth*k);canvas.height=Math.round(video.videoHeight*k);
+      ctx.drawImage(video,0,0,canvas.width,canvas.height);
+    }
+    photo.onclick=()=>{
+      if(!video.videoWidth)return;
+      frame(2400);stop();start.disabled=file.disabled=next.disabled=true;
+      canvas.toBlob(blob=>{
+        if(!current())return;
+        if(blob)read(blob);
+        else{start.disabled=file.disabled=next.disabled=false;state.textContent="Не удалось снять чек. Попробуй снова."}
+      },"image/jpeg",.95);
+    };
+    start.onclick=async()=>{
+      if(!navigator.mediaDevices?.getUserMedia){
+        state.textContent="Камера недоступна. Открой приложение в Safari или Chrome по HTTPS либо выбери снимок.";
+        return;
+      }
+      const token=++session,live=()=>token===session&&current();
+      panel.hidden=false;start.hidden=alternate.hidden=true;
+      state.textContent="Разреши доступ к камере в браузере.";
+      try{
+        const media=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080}},audio:false});
+        if(!live()){media.getTracks().forEach(t=>t.stop());return}
+        stream=media;
+        stream.getVideoTracks()[0].onended=()=>{if(live())pause()};
+        video.srcObject=media;await video.play();
+        if(!live())return;
+        photo.disabled=false;
+        state.textContent="Наведи камеру на QR-код. Он считается автоматически.";
+        if(!window.jsQR)await load("jsQR.js");
+        function detect(){
+          if(!live())return;
+          if(video.readyState>=2&&video.videoWidth){
+            frame(960);
+            const {data,width,height}=ctx.getImageData(0,0,canvas.width,canvas.height);
+            const qr=jsQR(data,width,height,{inversionAttempts:"dontInvert"});
+            if(qr){
+              const value=/[?&]s=|^s=/.test(qr.data)&&receipt(qr.data);
+              if(value?.amount>0){
+                stop();input.value=qr.data;
+                state.textContent="QR-код распознан. Проверь операцию.";
+                draft(value);return;
+              }
+              state.textContent="Нужен QR-код с суммой и датой на кассовом чеке.";
+            }
+          }
+          timer=setTimeout(detect,240);
+        }
+        detect();
+      }catch(e){
+        if(!live())return;
+        stop();state.textContent=e.name==="NotAllowedError"?"Доступ к камере закрыт. Разреши его в настройках сайта или выбери снимок.":"Не удалось запустить сканер. Проверь камеру и подключение или выбери снимок.";
+      }
+    };
   };
   document.addEventListener("click",e=>{
     const key=e.target.closest("[data-quick]")?.dataset.quick;

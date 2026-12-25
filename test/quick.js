@@ -67,7 +67,7 @@ async function run() {
     assert.equal(await page.inputValue("#tx-note"),"Кафе");
     await close();await click("layout");await shot("layout");
     await page.selectOption("[data-size-index='0']","half");
-    await page.click('[data-from="0"][data-step="1"]');await page.check("#wq-simple");
+    await page.locator('[data-item="0"] .wq-grab').dragTo(page.locator('[data-item="1"] .wq-grab'));await page.check("#wq-simple");
     await page.click("#wq-apply");
     assert.equal(await page.locator("#ww43-card").isVisible(),false);
     assert.equal(await page.locator('[data-block="0"]').evaluate(el=>el.style.order),"2");
